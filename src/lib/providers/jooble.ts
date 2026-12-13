@@ -228,7 +228,7 @@ export async function fetchJoobleJobs({
           Accept: "application/json",
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(8500),
+        signal: AbortSignal.timeout(15000),
         cache: "no-store",
       });
 

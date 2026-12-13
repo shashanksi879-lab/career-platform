@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fetchAshbyJobs } from "@/lib/providers/ashby";
+import { fetchGreenhouseJobs } from "@/lib/providers/greenhouse";
 import { fetchHimalayasJobs } from "@/lib/providers/himalayas";
 import { fetchJoobleJobs } from "@/lib/providers/jooble";
+import { fetchLeverJobs } from "@/lib/providers/lever";
+import type { JobPlatform, ProviderFetchResult } from "@/types/job";
 
 const COUNTRY_ALIAS_MAP: Record<string, string> = {
   INDIA: "IN",
@@ -29,23 +33,32 @@ function normalizeCountryCode(rawCountry: string | null): string {
   return COUNTRY_ALIAS_MAP[upper] ?? upper;
 }
 
+const PROVIDERS: Array<{
+  platform: JobPlatform;
+  fetch: (args: { query: string; country: string }) => Promise<ProviderFetchResult>;
+}> = [
+  { platform: "himalayas", fetch: fetchHimalayasJobs },
+  { platform: "jooble", fetch: fetchJoobleJobs },
+  { platform: "greenhouse", fetch: fetchGreenhouseJobs },
+  { platform: "lever", fetch: fetchLeverJobs },
+  { platform: "ashby", fetch: fetchAshbyJobs },
+];
+
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const query = searchParams.get("q") ?? searchParams.get("query") ?? "";
   const country = normalizeCountryCode(searchParams.get("country"));
 
-  const results = await Promise.allSettled([
-    fetchHimalayasJobs({ query, country }),
-    fetchJoobleJobs({ query, country }),
-  ]);
+  const results = await Promise.allSettled(
+    PROVIDERS.map((p) => p.fetch({ query, country }))
+  );
 
   const providers = results.map((result, index) => {
     if (result.status === "fulfilled") {
       return result.value;
     }
-    const platform = index === 0 ? ("himalayas" as const) : ("jooble" as const);
     return {
-      platform,
+      platform: PROVIDERS[index].platform,
       status: "error" as const,
       jobs: [],
       error:

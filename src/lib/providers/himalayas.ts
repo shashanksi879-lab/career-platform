@@ -185,7 +185,7 @@ export async function fetchHimalayasJobs({
 
     const response = await fetch(url, {
       headers,
-      signal: AbortSignal.timeout(8500),
+      signal: AbortSignal.timeout(15000),
       cache: "no-store",
     });
 

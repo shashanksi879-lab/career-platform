@@ -1,4 +1,9 @@
-export type JobPlatform = "himalayas" | "jooble";
+export type JobPlatform =
+  | "himalayas"
+  | "jooble"
+  | "greenhouse"
+  | "lever"
+  | "ashby";
 
 export type WorkplaceMode = "Remote" | "Onsite" | "Hybrid" | "Not specified";
 
