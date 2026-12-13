@@ -1,14 +1,18 @@
 import { ASHBY_BOARDS } from "@/lib/company-boards";
 import {
+  detectCountryFromLocation,
   detectVisaSponsorship,
-  fetchBoardsInParallel,
   formatOriginalSalary,
   inferWorkplaceMode,
-  resolveCountryLabel,
+  normalizeJobType,
   toIsoDate,
-  type BoardJobCandidate,
-} from "@/lib/providers/ats-utils";
-import type { JobProviderQuery, ProviderFetchResult } from "@/types/job";
+} from "@/lib/jobs/normalize";
+import { fetchBoardsInParallel } from "@/lib/providers/ats-utils";
+import type {
+  JobProviderQuery,
+  ProviderFetchResult,
+  ProviderJobCandidate,
+} from "@/types/job";
 
 interface AshbyCompensationComponent {
   compensationType?: string;
@@ -21,6 +25,8 @@ interface AshbyCompensationComponent {
 interface AshbyRawJob {
   title?: string;
   location?: string;
+  department?: string;
+  team?: string;
   isListed?: boolean;
   isRemote?: boolean | null;
   workplaceType?: string;
@@ -60,7 +66,7 @@ export async function fetchAshbyJobs(
     "ashby",
     ASHBY_BOARDS,
     params,
-    async (entry): Promise<BoardJobCandidate[]> => {
+    async (entry): Promise<ProviderJobCandidate[]> => {
       const url = `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(entry.board)}?includeCompensation=true`;
       const response = await fetch(url, {
         headers: { Accept: "application/json" },
@@ -74,11 +80,9 @@ export async function fetchAshbyJobs(
 
       const data = (await response.json()) as AshbyBoardResponse;
       const rawJobs = Array.isArray(data.jobs) ? data.jobs : [];
-      const candidates: BoardJobCandidate[] = [];
+      const candidates: ProviderJobCandidate[] = [];
 
       for (const raw of rawJobs) {
-        if (raw.isListed === false) continue;
-
         const title = raw.title?.trim();
         const applyLink = raw.applyUrl?.trim() || raw.jobUrl?.trim();
         if (!title || !applyLink) continue;
@@ -89,7 +93,7 @@ export async function fetchAshbyJobs(
           [postal?.addressLocality, postal?.addressRegion, postal?.addressCountry]
             .filter(Boolean)
             .join(", ") ||
-          "Location not specified";
+          "Not specified";
 
         let salary: string | null = null;
         let currency: string | null = null;
@@ -110,19 +114,20 @@ export async function fetchAshbyJobs(
           salary = raw.compensation.scrapeableCompensationSalarySummary;
         }
 
+        const extraSearch = [raw.department, raw.team, raw.descriptionPlain]
+          .filter(Boolean)
+          .join(" ");
+
         candidates.push({
           job: {
             title,
             company: entry.company,
-            country: resolveCountryLabel(
-              location,
-              postal?.addressCountry,
-              params.country
-            ),
+            country: detectCountryFromLocation(location, postal?.addressCountry),
             location,
+            locations: [location],
             salary,
             currency,
-            jobType: raw.employmentType?.trim() || null,
+            jobType: normalizeJobType(raw.employmentType, title),
             remoteOrOnsite: inferWorkplaceMode(
               raw.workplaceType,
               raw.isRemote,
@@ -133,7 +138,8 @@ export async function fetchAshbyJobs(
             applyLink,
             postedDate: toIsoDate(raw.publishedAt),
           },
-          extraText: raw.descriptionPlain ?? "",
+          searchText: extraSearch,
+          isClosed: raw.isListed === false,
         });
       }
 

@@ -1,7 +1,15 @@
+import {
+  detectCountryFromLocation,
+  detectVisaSponsorship,
+  formatOriginalSalary,
+  normalizeJobType,
+  stripHtml,
+  toIsoDate,
+} from "@/lib/jobs/normalize";
 import type {
-  JobListing,
   JobProviderQuery,
   ProviderFetchResult,
+  ProviderJobCandidate,
 } from "@/types/job";
 
 interface HimalayasRawJob {
@@ -15,6 +23,7 @@ interface HimalayasRawJob {
   currency?: string | null;
   salaryPeriod?: string | null;
   locationRestrictions?: string[];
+  categories?: string[];
   pubDate?: string | number | null;
   expiryDate?: string | number | null;
   excerpt?: string | null;
@@ -25,78 +34,10 @@ interface HimalayasApiResponse {
   jobs?: HimalayasRawJob[];
 }
 
-const COUNTRY_NAMES: Record<string, string> = {
-  IN: "India",
-  US: "United States",
-  GB: "United Kingdom",
-  CA: "Canada",
-  DE: "Germany",
-  SG: "Singapore",
-  AU: "Australia",
-  WORLDWIDE: "Worldwide",
-};
-
-function formatOriginalSalary(
-  min?: number | null,
-  max?: number | null,
-  currency?: string | null,
-  period?: string | null
-): string | null {
-  const hasMin = typeof min === "number" && Number.isFinite(min) && min > 0;
-  const hasMax = typeof max === "number" && Number.isFinite(max) && max > 0;
-  if (!hasMin && !hasMax) return null;
-
-  const code = currency?.trim().toUpperCase() || null;
-  const locale = code === "INR" ? "en-IN" : "en-US";
-
-  const formatNum = (value: number) => {
-    if (!code) return value.toLocaleString(locale);
-    try {
-      return new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: code,
-        maximumFractionDigits: 0,
-      }).format(value);
-    } catch {
-      return `${code} ${value.toLocaleString(locale)}`;
-    }
-  };
-
-  const range =
-    hasMin && hasMax && min !== max
-      ? `${formatNum(Math.min(min!, max!))} - ${formatNum(Math.max(min!, max!))}`
-      : formatNum((hasMin ? min : max)!);
-
-  return period ? `${range} / ${period}` : range;
-}
-
-function parseHimalayasDate(value?: string | number | null): string | null {
-  if (value === null || value === undefined || value === "") return null;
-  const date =
-    typeof value === "number" && value < 1e12
-      ? new Date(value * 1000)
-      : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-function detectVisaSponsorship(text: string): boolean | null {
-  if (!text) return null;
-  const lower = text.toLowerCase();
-  if (/\b(no visa sponsorship|unable to sponsor|cannot sponsor|without sponsorship)\b/.test(lower)) {
-    return false;
-  }
-  if (/\b(visa sponsorship|will sponsor|sponsorship available|sponsorship provided)\b/.test(lower)) {
-    return true;
-  }
-  return null;
-}
-
-function normalizeHimalayasJob(
-  raw: HimalayasRawJob,
-  countryCode: string
-): JobListing | null {
+function normalizeHimalayasCandidate(
+  raw: HimalayasRawJob
+): ProviderJobCandidate | null {
   const title = raw.title?.trim();
-  // Himalayas API terms require using the exact applicationLink unchanged
   const applyLink = raw.applicationLink?.trim() || raw.url?.trim();
   if (!title || !applyLink) return null;
 
@@ -104,7 +45,6 @@ function normalizeHimalayasJob(
     ? raw.locationRestrictions.filter(Boolean)
     : [];
 
-  const targetCountryName = COUNTRY_NAMES[countryCode] ?? countryCode;
   const location =
     restrictions.length > 0
       ? `Remote (${restrictions.join(", ")})`
@@ -113,13 +53,7 @@ function normalizeHimalayasJob(
   const country =
     restrictions.length === 0
       ? "Worldwide"
-      : restrictions.some(
-            (r) =>
-              r.toUpperCase() === countryCode ||
-              r.toLowerCase() === targetCountryName.toLowerCase()
-          )
-        ? targetCountryName
-        : restrictions[0];
+      : detectCountryFromLocation(restrictions.join(", "));
 
   const currency = raw.currency?.trim().toUpperCase() || null;
   const salary = formatOriginalSalary(
@@ -129,24 +63,29 @@ function normalizeHimalayasJob(
     raw.salaryPeriod
   );
 
-  const descriptionText = `${raw.excerpt ?? ""} ${raw.description ?? ""}`.replace(
-    /<[^>]+>/g,
-    " "
-  );
+  const plainDescription = stripHtml(`${raw.excerpt ?? ""} ${raw.description ?? ""}`);
+  const categories = Array.isArray(raw.categories)
+    ? raw.categories.join(" ")
+    : "";
 
   return {
-    title,
-    company: raw.companyName?.trim() || "Unknown Company",
-    country,
-    location,
-    salary,
-    currency,
-    jobType: raw.employmentType?.trim() || null,
-    remoteOrOnsite: "Remote",
-    visaSponsorship: detectVisaSponsorship(descriptionText),
-    platform: "himalayas",
-    applyLink,
-    postedDate: parseHimalayasDate(raw.pubDate),
+    job: {
+      title,
+      company: raw.companyName?.trim() || "Not specified",
+      country,
+      location,
+      locations: [location],
+      salary,
+      currency,
+      jobType: normalizeJobType(raw.employmentType, title),
+      remoteOrOnsite: "Remote",
+      visaSponsorship: detectVisaSponsorship(plainDescription),
+      platform: "himalayas",
+      applyLink,
+      postedDate: toIsoDate(raw.pubDate),
+    },
+    searchText: `${plainDescription} ${categories}`.trim(),
+    expiresAt: toIsoDate(raw.expiryDate),
   };
 }
 
@@ -193,7 +132,7 @@ export async function fetchHimalayasJobs({
       return {
         platform: "himalayas",
         status: "error",
-        jobs: [],
+        candidates: [],
         error: `Himalayas API returned HTTP ${response.status}`,
       };
     }
@@ -201,30 +140,22 @@ export async function fetchHimalayasJobs({
     const data = (await response.json()) as HimalayasApiResponse;
     const rawJobs = Array.isArray(data.jobs) ? data.jobs : [];
 
-    // Filter out already-expired jobs per Himalayas API guidelines
-    const nowMs = Date.now();
-    const activeRawJobs = rawJobs.filter((item) => {
-      if (!item.expiryDate) return true;
-      const expiryIso = parseHimalayasDate(item.expiryDate);
-      if (!expiryIso) return true;
-      return Date.parse(expiryIso) >= nowMs;
-    });
-
-    const jobs = activeRawJobs
-      .map((item) => normalizeHimalayasJob(item, country))
-      .filter((job): job is JobListing => job !== null);
+    const candidates = rawJobs
+      .map(normalizeHimalayasCandidate)
+      .filter((item): item is ProviderJobCandidate => item !== null);
 
     return {
       platform: "himalayas",
       status: "ok",
-      jobs,
+      candidates,
     };
   } catch (err) {
     return {
       platform: "himalayas",
       status: "error",
-      jobs: [],
-      error: err instanceof Error ? err.message : "Failed to fetch Himalayas jobs",
+      candidates: [],
+      error:
+        err instanceof Error ? err.message : "Failed to fetch Himalayas jobs",
     };
   }
 }

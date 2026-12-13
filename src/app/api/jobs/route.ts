@@ -1,4 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { providerCache } from "@/lib/jobs/cache";
+import {
+  deduplicateAndSortJobs,
+  isExpiredOrClosedJob,
+  scoreJobRelevance,
+  type ScoredJobItem,
+} from "@/lib/jobs/pipeline";
+import { JOB_AGGREGATOR_SETTINGS } from "@/lib/jobs/settings";
 import { fetchAshbyJobs } from "@/lib/providers/ashby";
 import { fetchGreenhouseJobs } from "@/lib/providers/greenhouse";
 import { fetchHimalayasJobs } from "@/lib/providers/himalayas";
@@ -48,38 +56,86 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const query = searchParams.get("q") ?? searchParams.get("query") ?? "";
   const country = normalizeCountryCode(searchParams.get("country"));
+  const nowMs = Date.now();
+  const maxAgeDays = JOB_AGGREGATOR_SETTINGS.maxJobAgeDays;
 
   const results = await Promise.allSettled(
-    PROVIDERS.map((p) => p.fetch({ query, country }))
+    PROVIDERS.map(async (provider): Promise<ProviderFetchResult> => {
+      const cacheKey = providerCache.buildKey(provider.platform, query, country);
+      const cached = providerCache.get(cacheKey, nowMs);
+      if (cached) {
+        return cached;
+      }
+
+      const fresh = await provider.fetch({ query, country });
+      providerCache.set(cacheKey, fresh);
+      return fresh;
+    })
   );
 
-  const providers = results.map((result, index) => {
-    if (result.status === "fulfilled") {
-      return result.value;
+  const scoredItems: ScoredJobItem[] = [];
+  let expiredOrClosedRemoved = 0;
+  let irrelevantRemoved = 0;
+
+  const providerStatuses = results.map((result, index) => {
+    const fallbackPlatform = PROVIDERS[index].platform;
+
+    if (result.status !== "fulfilled") {
+      return {
+        platform: fallbackPlatform,
+        status: "error" as const,
+        count: 0,
+        cached: false,
+        error:
+          result.reason instanceof Error
+            ? result.reason.message
+            : "Unexpected provider error",
+      };
     }
+
+    const providerResult = result.value;
+    let validCount = 0;
+
+    for (const candidate of providerResult.candidates) {
+      if (isExpiredOrClosedJob(candidate, maxAgeDays, nowMs)) {
+        expiredOrClosedRemoved += 1;
+        continue;
+      }
+
+      const relevance = scoreJobRelevance(candidate, query);
+      if (relevance === 0) {
+        irrelevantRemoved += 1;
+        continue;
+      }
+
+      validCount += 1;
+      scoredItems.push({ job: candidate.job, relevance });
+    }
+
     return {
-      platform: PROVIDERS[index].platform,
-      status: "error" as const,
-      jobs: [],
-      error:
-        result.reason instanceof Error
-          ? result.reason.message
-          : "Unexpected provider error",
+      platform: providerResult.platform,
+      status: providerResult.status,
+      count: validCount,
+      cached: Boolean(providerResult.cached),
+      ...(providerResult.error ? { error: providerResult.error } : {}),
     };
   });
 
-  const jobs = providers.flatMap((p) => p.jobs);
+  const jobs = deduplicateAndSortJobs(scoredItems);
 
   return NextResponse.json({
     query: query.trim(),
     country,
     total: jobs.length,
+    rawValidCount: scoredItems.length,
+    duplicatesMerged: scoredItems.length - jobs.length,
+    expiredOrClosedRemoved,
+    irrelevantRemoved,
+    settings: {
+      maxJobAgeDays: maxAgeDays,
+      providerCacheTtlMinutes: JOB_AGGREGATOR_SETTINGS.providerCacheTtlMinutes,
+    },
     jobs,
-    providers: providers.map((p) => ({
-      platform: p.platform,
-      status: p.status,
-      count: p.jobs.length,
-      ...(p.error ? { error: p.error } : {}),
-    })),
+    providers: providerStatuses,
   });
 }

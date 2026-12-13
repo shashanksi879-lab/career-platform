@@ -1,8 +1,14 @@
+import {
+  detectCountryFromLocation,
+  inferWorkplaceMode,
+  normalizeJobType,
+  stripHtml,
+  toIsoDate,
+} from "@/lib/jobs/normalize";
 import type {
-  JobListing,
   JobProviderQuery,
   ProviderFetchResult,
-  WorkplaceMode,
+  ProviderJobCandidate,
 } from "@/types/job";
 
 interface JoobleRawJob {
@@ -87,44 +93,41 @@ function extractCurrency(
   return fallbackCurrency;
 }
 
-function inferWorkplaceMode(raw: JoobleRawJob): WorkplaceMode {
-  const combined = `${raw.title ?? ""} ${raw.location ?? ""} ${raw.type ?? ""} ${raw.snippet ?? ""}`.toLowerCase();
-  if (/\bhybrid\b/.test(combined)) return "Hybrid";
-  if (/\b(remote|work from home|wfh)\b/.test(combined)) return "Remote";
-  if (/\b(onsite|on-site|in-office)\b/.test(combined)) return "Onsite";
-  return "Not specified";
-}
-
-function toIsoDate(value?: string): string | null {
-  if (!value) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
-}
-
-function normalizeJoobleJob(
+function normalizeJoobleCandidate(
   raw: JoobleRawJob,
-  countryName: string,
   defaultCurrency: string
-): JobListing | null {
+): ProviderJobCandidate | null {
   const title = raw.title?.trim();
   const applyLink = raw.link?.trim();
   if (!title || !applyLink) return null;
 
+  const location = raw.location?.trim() || "Not specified";
+  const country = detectCountryFromLocation(raw.location);
   const salary = raw.salary?.trim() || null;
+  const company = raw.company?.trim() || "Not specified";
+  const snippetText = stripHtml(raw.snippet);
 
   return {
-    title,
-    company: raw.company?.trim() || "Company via Jooble",
-    country: countryName,
-    location: raw.location?.trim() || countryName,
-    salary,
-    currency: extractCurrency(salary, defaultCurrency),
-    jobType: raw.type?.trim() || null,
-    remoteOrOnsite: inferWorkplaceMode(raw),
-    visaSponsorship: null,
-    platform: "jooble",
-    applyLink,
-    postedDate: toIsoDate(raw.updated),
+    job: {
+      title,
+      company,
+      country,
+      location,
+      locations: [location],
+      salary,
+      currency: extractCurrency(salary, defaultCurrency),
+      jobType: normalizeJobType(raw.type, title),
+      remoteOrOnsite: inferWorkplaceMode(
+        raw.type,
+        null,
+        `${title} ${location} ${snippetText}`
+      ),
+      visaSponsorship: null,
+      platform: "jooble",
+      applyLink,
+      postedDate: toIsoDate(raw.updated),
+    },
+    searchText: snippetText,
   };
 }
 
@@ -143,7 +146,6 @@ function resolveJoobleCredentials(
     regionalKey && !regionalKey.startsWith("your-")
   );
 
-  // Use country-specific key when configured; otherwise fall back to JOOBLE_API_KEY_IN / JOOBLE_API_KEY
   if (hasUsableRegionalKey && country !== "IN") {
     return {
       apiKey: regionalKey!,
@@ -163,8 +165,6 @@ function resolveJoobleCredentials(
     return null;
   }
 
-  // Jooble keys issued via jooble.org/api/about return 403 on subdomains like in.jooble.org,
-  // so try jooble.org first and only fall back to the regional subdomain on 403.
   const candidateDomains =
     regionalDomain === "jooble.org"
       ? ["jooble.org"]
@@ -176,7 +176,6 @@ function resolveJoobleCredentials(
 /**
  * Fetches job listings from the official Jooble REST API:
  * POST https://jooble.org/api/{api_key} (or regional domain for regional keys)
- * Body: { keywords, location, page }
  * Free tier: 100 requests/day per key (resets 00:00 UTC).
  */
 export async function fetchJoobleJobs({
@@ -188,7 +187,7 @@ export async function fetchJoobleJobs({
     return {
       platform: "jooble",
       status: "skipped",
-      jobs: [],
+      candidates: [],
       error: `Jooble does not have a configured regional domain for country "${country}".`,
     };
   }
@@ -203,7 +202,7 @@ export async function fetchJoobleJobs({
     return {
       platform: "jooble",
       status: "skipped",
-      jobs: [],
+      candidates: [],
       error: `${envKeyName} is not configured in .env.local.`,
     };
   }
@@ -228,7 +227,7 @@ export async function fetchJoobleJobs({
           Accept: "application/json",
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(20000),
         cache: "no-store",
       });
 
@@ -243,7 +242,6 @@ export async function fetchJoobleJobs({
           `[Jooble] domain=${domain} country=${country} status=${response.status} error=${safeSnippet || "HTTP error"}`
         );
 
-        // Retry on the next candidate domain only for 403 domain/key mismatches
         if (response.status === 403 && i < candidateDomains.length - 1) {
           continue;
         }
@@ -251,7 +249,7 @@ export async function fetchJoobleJobs({
         return {
           platform: "jooble",
           status: "error",
-          jobs: [],
+          candidates: [],
           error: `Jooble (${domain}) returned HTTP ${response.status}`,
         };
       }
@@ -259,20 +257,18 @@ export async function fetchJoobleJobs({
       const data = (await response.json()) as JoobleApiResponse;
       const rawJobs = Array.isArray(data.jobs) ? data.jobs : [];
 
-      const jobs = rawJobs
-        .map((item) =>
-          normalizeJoobleJob(item, region.countryName, region.defaultCurrency)
-        )
-        .filter((job): job is JobListing => job !== null);
+      const candidates = rawJobs
+        .map((item) => normalizeJoobleCandidate(item, region.defaultCurrency))
+        .filter((item): item is ProviderJobCandidate => item !== null);
 
       console.info(
-        `[Jooble] domain=${domain} country=${country} status=${response.status} totalCount=${data.totalCount ?? rawJobs.length} jobs=${jobs.length}`
+        `[Jooble] domain=${domain} country=${country} status=${response.status} totalCount=${data.totalCount ?? rawJobs.length} fetched=${candidates.length}`
       );
 
       return {
         platform: "jooble",
         status: "ok",
-        jobs,
+        candidates,
       };
     } catch (err) {
       const message = redactSecret(
@@ -289,7 +285,7 @@ export async function fetchJoobleJobs({
   return {
     platform: "jooble",
     status: "error",
-    jobs: [],
+    candidates: [],
     error: lastError,
   };
 }

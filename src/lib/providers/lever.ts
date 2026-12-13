@@ -1,14 +1,18 @@
 import { LEVER_BOARDS } from "@/lib/company-boards";
 import {
+  detectCountryFromLocation,
   detectVisaSponsorship,
-  fetchBoardsInParallel,
   formatOriginalSalary,
   inferWorkplaceMode,
-  resolveCountryLabel,
+  normalizeJobType,
   toIsoDate,
-  type BoardJobCandidate,
-} from "@/lib/providers/ats-utils";
-import type { JobProviderQuery, ProviderFetchResult } from "@/types/job";
+} from "@/lib/jobs/normalize";
+import { fetchBoardsInParallel } from "@/lib/providers/ats-utils";
+import type {
+  JobProviderQuery,
+  ProviderFetchResult,
+  ProviderJobCandidate,
+} from "@/types/job";
 
 interface LeverRawJob {
   text?: string;
@@ -20,6 +24,8 @@ interface LeverRawJob {
   descriptionPlain?: string;
   categories?: {
     commitment?: string;
+    department?: string;
+    team?: string;
     location?: string;
     allLocations?: string[];
   };
@@ -44,7 +50,7 @@ export async function fetchLeverJobs(
     "lever",
     LEVER_BOARDS,
     params,
-    async (entry): Promise<BoardJobCandidate[]> => {
+    async (entry): Promise<ProviderJobCandidate[]> => {
       const url = `https://api.lever.co/v0/postings/${encodeURIComponent(entry.board)}?mode=json`;
       const response = await fetch(url, {
         headers: { Accept: "application/json" },
@@ -59,7 +65,7 @@ export async function fetchLeverJobs(
       const rawJobs = (await response.json()) as LeverRawJob[];
       if (!Array.isArray(rawJobs)) return [];
 
-      const candidates: BoardJobCandidate[] = [];
+      const candidates: ProviderJobCandidate[] = [];
 
       for (const raw of rawJobs) {
         const title = raw.text?.trim();
@@ -69,7 +75,7 @@ export async function fetchLeverJobs(
         const location =
           raw.categories?.location?.trim() ||
           raw.categories?.allLocations?.[0]?.trim() ||
-          "Location not specified";
+          "Not specified";
 
         const currency =
           raw.salaryRange?.currency?.trim().toUpperCase() || null;
@@ -82,19 +88,24 @@ export async function fetchLeverJobs(
             )
           : raw.salaryDescriptionPlain?.trim() || null;
 
-        const jobType =
-          raw.categories?.commitment?.trim() ||
-          (/\bintern(ship)?\b/i.test(title) ? "Internship" : null);
+        const extraSearch = [
+          raw.categories?.team,
+          raw.categories?.department,
+          raw.descriptionPlain,
+        ]
+          .filter(Boolean)
+          .join(" ");
 
         candidates.push({
           job: {
             title,
             company: entry.company,
-            country: resolveCountryLabel(location, raw.country, params.country),
+            country: detectCountryFromLocation(location, raw.country),
             location,
+            locations: [location],
             salary,
             currency: salary ? currency : null,
-            jobType,
+            jobType: normalizeJobType(raw.categories?.commitment, title),
             remoteOrOnsite: inferWorkplaceMode(
               raw.workplaceType,
               null,
@@ -105,7 +116,7 @@ export async function fetchLeverJobs(
             applyLink,
             postedDate: toIsoDate(raw.createdAt),
           },
-          extraText: raw.descriptionPlain ?? "",
+          searchText: extraSearch,
         });
       }
 

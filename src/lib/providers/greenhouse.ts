@@ -1,15 +1,19 @@
 import { GREENHOUSE_BOARDS } from "@/lib/company-boards";
 import {
+  detectCountryFromLocation,
   detectVisaSponsorship,
-  fetchBoardsInParallel,
   formatOriginalSalary,
   inferWorkplaceMode,
-  resolveCountryLabel,
+  normalizeJobType,
   stripHtml,
   toIsoDate,
-  type BoardJobCandidate,
-} from "@/lib/providers/ats-utils";
-import type { JobProviderQuery, ProviderFetchResult } from "@/types/job";
+} from "@/lib/jobs/normalize";
+import { fetchBoardsInParallel } from "@/lib/providers/ats-utils";
+import type {
+  JobProviderQuery,
+  ProviderFetchResult,
+  ProviderJobCandidate,
+} from "@/types/job";
 
 interface GreenhousePayRange {
   min_cents?: number | null;
@@ -24,6 +28,7 @@ interface GreenhouseRawJob {
   first_published?: string;
   location?: { name?: string };
   offices?: Array<{ name?: string; location?: string }>;
+  departments?: Array<{ name?: string }>;
   content?: string;
   pay_input_ranges?: GreenhousePayRange[];
   metadata?: Array<{ name?: string; value?: unknown }>;
@@ -45,7 +50,7 @@ export async function fetchGreenhouseJobs(
     "greenhouse",
     GREENHOUSE_BOARDS,
     params,
-    async (entry): Promise<BoardJobCandidate[]> => {
+    async (entry): Promise<ProviderJobCandidate[]> => {
       const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(entry.board)}/jobs`;
       const response = await fetch(url, {
         headers: { Accept: "application/json" },
@@ -59,7 +64,7 @@ export async function fetchGreenhouseJobs(
 
       const data = (await response.json()) as GreenhouseBoardResponse;
       const rawJobs = Array.isArray(data.jobs) ? data.jobs : [];
-      const candidates: BoardJobCandidate[] = [];
+      const candidates: ProviderJobCandidate[] = [];
 
       for (const raw of rawJobs) {
         const title = raw.title?.trim();
@@ -71,9 +76,13 @@ export async function fetchGreenhouseJobs(
           .find((val) => Boolean(val && val.trim()));
 
         const location =
-          raw.location?.name?.trim() || officeLoc?.trim() || "Location not specified";
+          raw.location?.name?.trim() || officeLoc?.trim() || "Not specified";
 
         const plainDescription = stripHtml(raw.content);
+        const departments = (raw.departments ?? [])
+          .map((d) => d.name)
+          .filter(Boolean)
+          .join(" ");
 
         let salary: string | null = null;
         let currency: string | null = null;
@@ -91,22 +100,21 @@ export async function fetchGreenhouseJobs(
         const employmentMeta = raw.metadata?.find((m) =>
           /employment|type|commitment/i.test(m.name ?? "")
         );
-        const jobType =
+        const rawJobType =
           typeof employmentMeta?.value === "string"
             ? employmentMeta.value.trim()
-            : /\bintern(ship)?\b/i.test(title)
-              ? "Internship"
-              : "Full-time";
+            : null;
 
         candidates.push({
           job: {
             title,
             company: entry.company,
-            country: resolveCountryLabel(location, null, params.country),
+            country: detectCountryFromLocation(location),
             location,
+            locations: [location],
             salary,
             currency,
-            jobType,
+            jobType: normalizeJobType(rawJobType, title),
             remoteOrOnsite: inferWorkplaceMode(
               null,
               null,
@@ -117,7 +125,7 @@ export async function fetchGreenhouseJobs(
             applyLink,
             postedDate: toIsoDate(raw.first_published || raw.updated_at),
           },
-          extraText: plainDescription,
+          searchText: `${departments} ${plainDescription}`.trim(),
         });
       }
 

@@ -7,17 +7,25 @@ export type JobPlatform =
 
 export type WorkplaceMode = "Remote" | "Onsite" | "Hybrid" | "Not specified";
 
+export type NormalizedJobType =
+  | "Full-time"
+  | "Part-time"
+  | "Internship"
+  | "Contract"
+  | "Other";
+
 /**
- * Common job format returned by every provider.
+ * Common job format returned by every provider and /api/jobs.
  */
 export interface JobListing {
   title: string;
   company: string;
   country: string;
   location: string;
+  locations: string[];
   salary: string | null;
   currency: string | null;
-  jobType: string | null;
+  jobType: NormalizedJobType;
   remoteOrOnsite: WorkplaceMode;
   visaSponsorship: boolean | null;
   platform: JobPlatform;
@@ -30,9 +38,23 @@ export interface JobProviderQuery {
   country: string; // 2-letter ISO code (e.g. "IN", "US", "GB") or "WORLDWIDE"
 }
 
+/**
+ * Internal candidate returned by providers before pipeline filtering/deduplication.
+ */
+export interface ProviderJobCandidate {
+  job: JobListing;
+  /** Extra skills/description text used only for relevance scoring and filtering */
+  searchText?: string;
+  /** Expiration timestamp if provided by the source API */
+  expiresAt?: string | null;
+  /** Explicit closed/inactive indicator from the source API */
+  isClosed?: boolean;
+}
+
 export interface ProviderFetchResult {
   platform: JobPlatform;
   status: "ok" | "skipped" | "error";
-  jobs: JobListing[];
+  candidates: ProviderJobCandidate[];
+  cached?: boolean;
   error?: string;
 }
