@@ -1,0 +1,48 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+
+export function SiteHeader({ userEmail }: { userEmail: string | null }) {
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.refresh();
+  };
+
+  return (
+    <header className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+        <Link href="/" className="text-base font-bold text-slate-900">
+          Career Platform
+        </Link>
+        <div className="flex items-center gap-3 text-xs sm:text-sm">
+          {userEmail ? (
+            <>
+              <span className="max-w-44 truncate text-slate-600 sm:max-w-none">
+                {userEmail}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className="rounded-lg bg-indigo-600 px-3.5 py-1.5 font-semibold text-white hover:bg-indigo-700"
+            >
+              Log in
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
