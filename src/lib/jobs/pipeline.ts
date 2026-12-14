@@ -92,7 +92,12 @@ export function scoreJobRelevance(
 }
 
 function normalizeDedupeSegment(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, " ").trim();
+  return value
+    .toLowerCase()
+    .replace(/['’‘`]/g, "")
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function buildDedupeKey(job: JobListing): string {
@@ -132,6 +137,22 @@ export interface ScoredJobItem {
   relevance: number;
 }
 
+function buildLocationSummary(
+  locations: string[],
+  isRemote: boolean
+): string | undefined {
+  if (locations.length <= 3) return undefined;
+
+  const indiaIndex = locations.findIndex((loc) => /\bindia\b/i.test(loc));
+  const firstPlace = indiaIndex >= 0 ? locations[indiaIndex] : locations[0];
+  const remaining = locations.length - 1;
+
+  if (isRemote && !/^remote\b/i.test(firstPlace)) {
+    return `Remote (${firstPlace} + ${remaining} more)`;
+  }
+  return `${firstPlace} + ${remaining} more`;
+}
+
 /**
  * Deduplicates jobs by normalized (company + title), keeps the stronger record,
  * merges all unique locations into `locations`, and sorts by relevance then newest.
@@ -145,8 +166,16 @@ export function deduplicateAndSortJobs(items: ScoredJobItem[]): JobListing[] {
 
     if (!existing) {
       const initialLocations = mergeLocationsList(
-        item.job.locations,
-        item.job.location ? [item.job.location] : []
+        item.job.locations.length > 0
+          ? item.job.locations
+          : item.job.location
+            ? [item.job.location]
+            : [],
+        []
+      );
+      const locationSummary = buildLocationSummary(
+        initialLocations,
+        item.job.remoteOrOnsite === "Remote"
       );
       deduped.set(key, {
         relevance: item.relevance,
@@ -154,6 +183,7 @@ export function deduplicateAndSortJobs(items: ScoredJobItem[]): JobListing[] {
           ...item.job,
           locations: initialLocations,
           location: initialLocations[0] ?? item.job.location,
+          ...(locationSummary ? { locationSummary } : {}),
         },
       });
       continue;
@@ -168,8 +198,16 @@ export function deduplicateAndSortJobs(items: ScoredJobItem[]): JobListing[] {
     const secondary = keepIncoming ? existing.job : item.job;
 
     const mergedLocations = mergeLocationsList(
-      [...existing.job.locations, existing.job.location],
-      [...item.job.locations, item.job.location]
+      existing.job.locations.length > 0
+        ? existing.job.locations
+        : [existing.job.location],
+      item.job.locations.length > 0
+        ? item.job.locations
+        : [item.job.location]
+    );
+    const locationSummary = buildLocationSummary(
+      mergedLocations,
+      primary.remoteOrOnsite === "Remote"
     );
 
     deduped.set(key, {
@@ -179,6 +217,7 @@ export function deduplicateAndSortJobs(items: ScoredJobItem[]): JobListing[] {
         country: primary.country !== "Unknown" ? primary.country : secondary.country,
         location: mergedLocations.join(" | ") || primary.location,
         locations: mergedLocations,
+        ...(locationSummary ? { locationSummary } : {}),
         salary: primary.salary ?? secondary.salary,
         currency: primary.currency ?? secondary.currency,
         visaSponsorship: primary.visaSponsorship ?? secondary.visaSponsorship,

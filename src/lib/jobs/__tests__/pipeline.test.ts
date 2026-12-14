@@ -164,6 +164,43 @@ describe("Deduplication with merged locations", () => {
     ]);
     expect(merged[0].salary).toBe("₹25,00,000 / year");
   });
+
+  it("ignores punctuation and apostrophes when deduplicating", () => {
+    const job1 = makeJob({
+      title: "DevOp's Engineer",
+      company: "Acme Corp.",
+      location: "Bengaluru, India",
+      locations: ["Bengaluru, India"],
+    });
+    const job2 = makeJob({
+      title: "DevOps Engineer",
+      company: "Acme Corp",
+      location: "Pune, India",
+      locations: ["Pune, India"],
+    });
+
+    const merged = deduplicateAndSortJobs([
+      { job: job1, relevance: 4 },
+      { job: job2, relevance: 4 },
+    ]);
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0].locations).toEqual(["Bengaluru, India", "Pune, India"]);
+  });
+
+  it("adds locationSummary mentioning India first when locations has more than 3 places", () => {
+    const remoteMulti = makeJob({
+      title: "Platform Engineer",
+      company: "GlobalCo",
+      remoteOrOnsite: "Remote",
+      location: "Remote (USA, UK, Germany, India)",
+      locations: ["USA", "UK", "Germany", "India"],
+    });
+
+    const result = deduplicateAndSortJobs([{ job: remoteMulti, relevance: 4 }]);
+    expect(result[0].locations).toEqual(["USA", "UK", "Germany", "India"]);
+    expect(result[0].locationSummary).toBe("Remote (India + 3 more)");
+  });
 });
 
 describe("Provider 20-minute cache", () => {

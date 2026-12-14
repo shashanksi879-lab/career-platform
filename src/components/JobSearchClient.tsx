@@ -1,0 +1,348 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import type { JobListing, JobPlatform, NormalizedJobType, WorkplaceMode } from "@/types/job";
+
+interface ProviderStatus {
+  platform: JobPlatform;
+  status: "ok" | "skipped" | "error";
+  count: number;
+  cached?: boolean;
+  error?: string;
+}
+
+interface JobsApiResponse {
+  query: string;
+  country: string;
+  total: number;
+  jobs: JobListing[];
+  providers: ProviderStatus[];
+}
+
+const COUNTRIES = [
+  { code: "IN", label: "India" },
+  { code: "US", label: "United States" },
+  { code: "GB", label: "United Kingdom" },
+  { code: "CA", label: "Canada" },
+  { code: "DE", label: "Germany" },
+  { code: "SG", label: "Singapore" },
+  { code: "AU", label: "Australia" },
+  { code: "WORLDWIDE", label: "Worldwide / Remote" },
+];
+
+const PLATFORM_LABELS: Record<JobPlatform, { name: string; badge: string }> = {
+  himalayas: { name: "Himalayas", badge: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  jooble: { name: "Jooble", badge: "bg-sky-50 text-sky-700 border-sky-200" },
+  greenhouse: { name: "Greenhouse", badge: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  lever: { name: "Lever", badge: "bg-cyan-50 text-cyan-700 border-cyan-200" },
+  ashby: { name: "Ashby", badge: "bg-violet-50 text-violet-700 border-violet-200" },
+};
+
+function formatRelativeDate(iso: string | null): string {
+  if (!iso) return "Recent";
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return "Recent";
+  const diffDays = Math.floor((Date.now() - ms) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 0) return "Today";
+  if (diffDays === 1) return "1 day ago";
+  return `${diffDays} days ago`;
+}
+
+export function JobSearchClient() {
+  const [query, setQuery] = useState("");
+  const [country, setCountry] = useState("IN");
+  const [jobType, setJobType] = useState<"all" | NormalizedJobType>("all");
+  const [workplace, setWorkplace] = useState<"all" | WorkplaceMode>("all");
+  const [platform, setPlatform] = useState<"all" | JobPlatform>("all");
+  const [maxDays, setMaxDays] = useState<"all" | "7" | "30" | "60">("60");
+  const [sortBy, setSortBy] = useState<"relevance" | "newest">("relevance");
+
+  const [data, setData] = useState<JobsApiResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchJobs = useCallback(async (q: string, c: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ country: c });
+      if (q.trim()) params.set("q", q.trim());
+      const res = await fetch(`/api/jobs?${params.toString()}`);
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const json = (await res.json()) as JobsApiResponse;
+      setData(json);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load jobs.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchJobs("", "IN");
+  }, [fetchJobs]);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void fetchJobs(query, country);
+  };
+
+  const filteredJobs = useMemo(() => {
+    const list = data?.jobs ?? [];
+    const now = Date.now();
+    const daysLimit = maxDays === "all" ? null : Number(maxDays);
+
+    const filtered = list.filter((job) => {
+      if (jobType !== "all" && job.jobType !== jobType) return false;
+      if (workplace !== "all" && job.remoteOrOnsite !== workplace) return false;
+      if (platform !== "all" && job.platform !== platform) return false;
+      if (daysLimit && job.postedDate) {
+        const postedMs = Date.parse(job.postedDate);
+        if (!Number.isNaN(postedMs)) {
+          const ageDays = (now - postedMs) / (1000 * 60 * 60 * 24);
+          if (ageDays > daysLimit) return false;
+        }
+      }
+      return true;
+    });
+
+    if (sortBy === "newest") {
+      return [...filtered].sort((a, b) => {
+        const tA = a.postedDate ? Date.parse(a.postedDate) : 0;
+        const tB = b.postedDate ? Date.parse(b.postedDate) : 0;
+        return (Number.isNaN(tB) ? 0 : tB) - (Number.isNaN(tA) ? 0 : tA);
+      });
+    }
+    return filtered;
+  }, [data?.jobs, jobType, maxDays, platform, sortBy, workplace]);
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+      <header className="mb-6">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          Career Platform
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Search jobs and internships across India and global remote boards.
+        </p>
+      </header>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <div className="sm:col-span-6">
+            <label htmlFor="search-q" className="mb-1 block text-xs font-medium text-slate-700">
+              Role or skills
+            </label>
+            <input
+              id="search-q"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="e.g. React, Backend, Intern"
+              className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-4">
+            <label htmlFor="search-country" className="mb-1 block text-xs font-medium text-slate-700">
+              Country
+            </label>
+            <select
+              id="search-country"
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+            >
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-end sm:col-span-2">
+            <button
+              type="submit"
+              disabled={loading}
+              className="min-h-11 w-full rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {loading ? "Searching..." : "Search"}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pt-1 sm:col-span-12 sm:grid-cols-5">
+            <select
+              aria-label="Job type"
+              value={jobType}
+              onChange={(e) => setJobType(e.target.value as "all" | NormalizedJobType)}
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+            >
+              <option value="all">All job types</option>
+              <option value="Full-time">Full-time</option>
+              <option value="Internship">Internship</option>
+              <option value="Contract">Contract</option>
+              <option value="Part-time">Part-time</option>
+            </select>
+
+            <select
+              aria-label="Work mode"
+              value={workplace}
+              onChange={(e) => setWorkplace(e.target.value as "all" | WorkplaceMode)}
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+            >
+              <option value="all">Remote &amp; Onsite</option>
+              <option value="Remote">Remote</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="Onsite">Onsite</option>
+            </select>
+
+            <select
+              aria-label="Platform"
+              value={platform}
+              onChange={(e) => setPlatform(e.target.value as "all" | JobPlatform)}
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+            >
+              <option value="all">All platforms</option>
+              <option value="himalayas">Himalayas</option>
+              <option value="jooble">Jooble</option>
+              <option value="greenhouse">Greenhouse</option>
+              <option value="lever">Lever</option>
+              <option value="ashby">Ashby</option>
+            </select>
+
+            <select
+              aria-label="Posted date"
+              value={maxDays}
+              onChange={(e) => setMaxDays(e.target.value as "all" | "7" | "30" | "60")}
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+            >
+              <option value="60">Last 60 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="7">Last 7 days</option>
+              <option value="all">Any date</option>
+            </select>
+
+            <select
+              aria-label="Sort by"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "relevance" | "newest")}
+              className="col-span-2 min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 sm:col-span-1"
+            >
+              <option value="relevance">Sort: Relevance</option>
+              <option value="newest">Sort: Newest</option>
+            </select>
+          </div>
+        </form>
+      </section>
+
+      {data?.providers && (
+        <details className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+          <summary className="cursor-pointer font-medium text-slate-700">
+            Provider status ({filteredJobs.length} jobs shown)
+          </summary>
+          <div className="mt-2 flex flex-wrap gap-2 pb-1">
+            {data.providers.map((p) => (
+              <span
+                key={p.platform}
+                title={p.error}
+                className={`rounded-md border px-2 py-1 ${
+                  p.status === "ok"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : p.status === "skipped"
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
+                }`}
+              >
+                {PLATFORM_LABELS[p.platform].name}: {p.status} ({p.count})
+                {p.cached ? " • cached" : ""}
+              </span>
+            ))}
+          </div>
+        </details>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+        >
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+            />
+          ))}
+        </div>
+      ) : filteredJobs.length === 0 ? (
+        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <p className="text-base font-semibold text-slate-900">No matching jobs found</p>
+          <p className="mt-1 text-sm text-slate-600">
+            Try another keyword, country, or relax your filters.
+          </p>
+        </div>
+      ) : (
+        <ul className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filteredJobs.map((job, idx) => {
+            const badge = PLATFORM_LABELS[job.platform];
+            const locationText = job.locationSummary || job.location;
+
+            return (
+              <li key={`${job.platform}-${job.applyLink}-${idx}`}>
+                <article className="flex h-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="text-base font-semibold leading-snug text-slate-900">
+                        {job.title}
+                      </h2>
+                      <span
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.badge}`}
+                      >
+                        {badge.name}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm font-medium text-slate-700">{job.company}</p>
+                    <p className="mt-2 text-xs text-slate-600">{locationText}</p>
+                    <p className="mt-1.5 text-xs font-medium text-slate-800">
+                      {job.salary
+                        ? `${job.salary}${job.currency && !job.salary.includes(job.currency) ? ` (${job.currency})` : ""}`
+                        : "Salary not disclosed"}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                        {job.jobType}
+                      </span>
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                        {job.remoteOrOnsite}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                    <span className="text-xs text-slate-500">
+                      {formatRelativeDate(job.postedDate)}
+                    </span>
+                    <a
+                      href={job.applyLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-600"
+                    >
+                      Apply
+                    </a>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

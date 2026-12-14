@@ -50,6 +50,9 @@ function normalizeHimalayasCandidate(
       ? `Remote (${restrictions.join(", ")})`
       : "Remote (Worldwide)";
 
+  const locations =
+    restrictions.length > 0 ? restrictions : ["Remote (Worldwide)"];
+
   const country =
     restrictions.length === 0
       ? "Worldwide"
@@ -74,7 +77,7 @@ function normalizeHimalayasCandidate(
       company: raw.companyName?.trim() || "Not specified",
       country,
       location,
-      locations: [location],
+      locations,
       salary,
       currency,
       jobType: normalizeJobType(raw.employmentType, title),
@@ -84,7 +87,8 @@ function normalizeHimalayasCandidate(
       applyLink,
       postedDate: toIsoDate(raw.pubDate),
     },
-    searchText: `${plainDescription} ${categories}`.trim(),
+    // Match against title and tags/skills only, not arbitrary description text
+    searchText: categories.trim(),
     expiresAt: toIsoDate(raw.expiryDate),
   };
 }

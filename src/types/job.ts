@@ -23,6 +23,7 @@ export interface JobListing {
   country: string;
   location: string;
   locations: string[];
+  locationSummary?: string;
   salary: string | null;
   currency: string | null;
   jobType: NormalizedJobType;
