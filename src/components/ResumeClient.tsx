@@ -228,7 +228,25 @@ export function ResumeClient({
         </ul>
       )}
 
-      <ResumeAnalyzer resumes={resumes} />
+      <ResumeAnalyzer
+        resumes={resumes}
+        canSaveMore={resumes.length < MAX_RESUMES}
+        onSaveNewResume={async (title: string, content: string) => {
+          if (resumes.length >= MAX_RESUMES) {
+            throw new Error(`You can save up to ${MAX_RESUMES} resumes. Delete one first.`);
+          }
+          const supabase = createClient();
+          const { data: inserted, error: insertError } = await supabase
+            .from("resumes")
+            .insert({ user_id: userId, title, content })
+            .select("id, user_id, title, content, created_at")
+            .single();
+          if (insertError || !inserted) {
+            throw new Error(insertError?.message || "Failed to save tailored resume.");
+          }
+          setResumes((prev) => [inserted as ResumeRecord, ...prev]);
+        }}
+      />
     </div>
   );
 }

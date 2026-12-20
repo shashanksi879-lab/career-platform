@@ -12,7 +12,15 @@ interface AnalysisResult {
   suggestedChanges: string[];
 }
 
-export function ResumeAnalyzer({ resumes }: { resumes: ResumeRecord[] }) {
+export function ResumeAnalyzer({
+  resumes,
+  canSaveMore = true,
+  onSaveNewResume,
+}: {
+  resumes: ResumeRecord[];
+  canSaveMore?: boolean;
+  onSaveNewResume?: (title: string, content: string) => Promise<void>;
+}) {
   const [resumeId, setResumeId] = useState<string>(resumes[0]?.id ?? "");
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
@@ -22,8 +30,67 @@ export function ResumeAnalyzer({ resumes }: { resumes: ResumeRecord[] }) {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [remainingToday, setRemainingToday] = useState<number | null>(null);
 
+  const [tailoring, setTailoring] = useState(false);
+  const [tailorError, setTailorError] = useState<string | null>(null);
+  const [tailoredText, setTailoredText] = useState<string | null>(null);
+  const [tailorUnchanged, setTailorUnchanged] = useState(false);
+  const [tailorChanges, setTailorChanges] = useState<string[]>([]);
+  const [savingTailored, setSavingTailored] = useState(false);
+  const [saveTailoredMsg, setSaveTailoredMsg] = useState<string | null>(null);
+
   const selectedResumeId =
     resumes.some((r) => r.id === resumeId) ? resumeId : (resumes[0]?.id ?? "");
+  const selectedResume = resumes.find((r) => r.id === selectedResumeId) ?? null;
+
+  const handleTailor = async () => {
+    setTailorError(null);
+    setSaveTailoredMsg(null);
+    setTailoring(true);
+    try {
+      const res = await fetch("/api/resumes/tailor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeId: selectedResumeId,
+          company,
+          role,
+          jobDescription,
+          suggestedChanges: result?.suggestedChanges ?? [],
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setTailorError(json.error || "Tailoring failed. Please try again.");
+        return;
+      }
+      setTailoredText(typeof json.tailoredText === "string" ? json.tailoredText : "");
+      setTailorUnchanged(Boolean(json.unchanged));
+      setTailorChanges(Array.isArray(json.changes) ? json.changes : []);
+      if (typeof json.remaining === "number") {
+        setRemainingToday(json.remaining);
+      }
+    } catch {
+      setTailorError("Network error while tailoring resume. Please try again.");
+    } finally {
+      setTailoring(false);
+    }
+  };
+
+  const handleSaveTailored = async () => {
+    if (!onSaveNewResume || !tailoredText?.trim()) return;
+    setTailorError(null);
+    setSaveTailoredMsg(null);
+    setSavingTailored(true);
+    try {
+      const title = `${selectedResume?.title || "Resume"} - ${role.trim() || "Tailored"}`;
+      await onSaveNewResume(title.slice(0, 120), tailoredText.trim());
+      setSaveTailoredMsg("Saved as a new resume.");
+    } catch (err) {
+      setTailorError(err instanceof Error ? err.message : "Failed to save tailored resume.");
+    } finally {
+      setSavingTailored(false);
+    }
+  };
 
   const handleAnalyze = async (e: FormEvent) => {
     e.preventDefault();
@@ -220,6 +287,89 @@ export function ResumeAnalyzer({ resumes }: { resumes: ResumeRecord[] }) {
               items={result.suggestedChanges}
               emptyText="No specific changes suggested."
             />
+          </div>
+
+          <div className="border-t border-slate-200 pt-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void handleTailor()}
+                disabled={tailoring}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {tailoring ? "Tailoring resume..." : "Tailor resume"}
+              </button>
+              {tailorError && <p className="text-xs text-rose-600">{tailorError}</p>}
+            </div>
+
+            {tailoredText !== null && (
+              <div className="mt-4 space-y-4">
+                {tailorUnchanged && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    The tailored output matched your original resume—see the notes below.
+                  </p>
+                )}
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Original Resume
+                    </label>
+                    <textarea
+                      readOnly
+                      value={selectedResume?.content ?? ""}
+                      rows={14}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="tailored-resume-text"
+                      className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-indigo-700"
+                    >
+                      Tailored Resume (Editable)
+                    </label>
+                    <textarea
+                      id="tailored-resume-text"
+                      value={tailoredText}
+                      onChange={(e) => setTailoredText(e.target.value)}
+                      rows={14}
+                      className="w-full rounded-xl border border-indigo-200 bg-white p-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {tailorChanges.length > 0 && (
+                  <ResultList
+                    title="What Changed"
+                    items={tailorChanges}
+                    emptyText="No changes listed."
+                  />
+                )}
+
+                {onSaveNewResume && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveTailored()}
+                      disabled={savingTailored || !canSaveMore || !tailoredText.trim()}
+                      className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-600 disabled:opacity-50"
+                    >
+                      {savingTailored ? "Saving..." : "Save as new resume"}
+                    </button>
+                    {!canSaveMore && (
+                      <span className="text-xs text-amber-700">
+                        3-resume limit reached. Delete a resume above to save this one.
+                      </span>
+                    )}
+                    {saveTailoredMsg && (
+                      <span className="text-xs font-medium text-emerald-700">
+                        {saveTailoredMsg}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

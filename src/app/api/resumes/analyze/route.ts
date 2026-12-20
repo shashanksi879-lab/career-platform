@@ -1,36 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {
+  GEMINI_FLASH_MODEL,
+  getRemainingAiCount as getRemainingCount,
+  getTodayKey,
+  incrementAiUsage as incrementUsage,
+} from "@/lib/resumes/ai-limit";
 
 export const runtime = "nodejs";
 
-const GEMINI_FLASH_MODEL = "gemini-3.8-flash";
-const DAILY_LIMIT = 10;
 const MAX_RESUME_CHARS = 15000;
 const MAX_JD_CHARS = 8000;
 const MAX_FIELD_CHARS = 200;
-
-const dailyUsage = new Map<string, { date: string; count: number }>();
-
-function getTodayKey(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function getRemainingCount(userId: string): number {
-  const today = getTodayKey();
-  const entry = dailyUsage.get(userId);
-  if (!entry || entry.date !== today) return DAILY_LIMIT;
-  return Math.max(0, DAILY_LIMIT - entry.count);
-}
-
-function incrementUsage(userId: string): void {
-  const today = getTodayKey();
-  const entry = dailyUsage.get(userId);
-  if (!entry || entry.date !== today) {
-    dailyUsage.set(userId, { date: today, count: 1 });
-  } else {
-    entry.count += 1;
-  }
-}
 
 export interface ResumeAnalysisResult {
   overallScore: number;
