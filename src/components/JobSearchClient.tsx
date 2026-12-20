@@ -666,8 +666,8 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
       </section>
 
       {data?.providers && (
-        <details className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
-          <summary className="cursor-pointer font-medium text-slate-700">
+        <details className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-xs text-[var(--muted)]">
+          <summary className="cursor-pointer font-medium text-[var(--text)]">
             Provider status ({filteredJobs.length} jobs shown)
           </summary>
           <div className="mt-2 flex flex-wrap gap-2 pb-1">
@@ -705,14 +705,14 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+              className="h-44 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5"
             />
           ))}
         </div>
       ) : filteredJobs.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="text-base font-semibold text-slate-900">No matching jobs found</p>
-          <p className="mt-1 text-sm text-slate-600">
+        <div className="mt-6 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)] p-10 text-center">
+          <p className="text-base font-semibold text-[var(--text)]">No matching jobs found</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">
             Try another keyword, country, or relax your filters.
           </p>
         </div>
@@ -860,8 +860,8 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
                     )}
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                    <span className="text-xs text-slate-500">
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                    <span className="text-xs text-[var(--muted)]">
                       {formatRelativeDate(job.postedDate)}
                     </span>
                     <div className="flex items-center gap-2">
@@ -871,8 +871,8 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
                         disabled={savedLinks.has(job.applyLink) || savingLink === job.applyLink}
                         className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
                           savedLinks.has(job.applyLink)
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                            : "border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:opacity-80"
                         }`}
                       >
                         {savedLinks.has(job.applyLink)
@@ -885,7 +885,7 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
                         href={job.applyLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-600"
+                        className="rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-white transition hover:opacity-90"
                       >
                         Apply
                       </a>

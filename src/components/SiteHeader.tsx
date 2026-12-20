@@ -11,7 +11,9 @@ export function SiteHeader({ userEmail }: { userEmail: string | null }) {
 
   useEffect(() => {
     const saved = localStorage.getItem("theme");
-    const isDark = saved === "dark";
+    const isDark = saved
+      ? saved === "dark"
+      : window.matchMedia("(prefers-color-scheme: dark)").matches;
     setDark(isDark);
     document.documentElement.classList.toggle("dark", isDark);
   }, []);
