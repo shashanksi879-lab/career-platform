@@ -76,6 +76,7 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
   const [platform, setPlatform] = useState<"all" | JobPlatform>("all");
   const [maxDays, setMaxDays] = useState<"all" | "7" | "30" | "60">("60");
   const [sortBy, setSortBy] = useState<"relevance" | "newest" | "best_match">("relevance");
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const [data, setData] = useState<JobsApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -308,19 +309,19 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Career Platform
+      <header className="mb-6 rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-700 p-6 text-white shadow-lg shadow-indigo-500/20 sm:p-8">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Find your next role, matched to your resume
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1.5 text-sm text-indigo-100">
           Search jobs and internships across India and global remote boards.
         </p>
       </header>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-5">
         <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-          <div className="sm:col-span-6">
-            <label htmlFor="search-q" className="mb-1 block text-xs font-medium text-slate-700">
+          <div className="sm:col-span-5">
+            <label htmlFor="search-q" className="mb-1 block text-xs font-medium text-[var(--muted)]">
               Role or skills
             </label>
             <input
@@ -329,19 +330,19 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="e.g. React, Backend, Intern"
-              className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
 
-          <div className="sm:col-span-4">
-            <label htmlFor="search-country" className="mb-1 block text-xs font-medium text-slate-700">
+          <div className="sm:col-span-3">
+            <label htmlFor="search-country" className="mb-1 block text-xs font-medium text-[var(--muted)]">
               Country
             </label>
             <select
               id="search-country"
               value={country}
               onChange={(e) => setCountry(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
             >
               {COUNTRIES.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -351,15 +352,187 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
             </select>
           </div>
 
-          <div className="flex items-end sm:col-span-2">
+          <div className="flex items-end gap-2 sm:col-span-4">
             <button
               type="submit"
               disabled={loading}
-              className="min-h-11 w-full rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+              className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
             >
               {loading ? "Searching..." : "Search"}
             </button>
+            <button
+              type="button"
+              onClick={() => setShowMoreFilters((v) => !v)}
+              className="min-h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 text-xs font-semibold text-[var(--text)] transition hover:opacity-80"
+            >
+              {showMoreFilters ? "Hide filters" : "More filters"}
+            </button>
           </div>
+
+          {showMoreFilters && (
+            <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-3 sm:col-span-12 sm:grid-cols-2 lg:grid-cols-4">
+              <input
+                type="text"
+                value={companyFilter}
+                onChange={(e) => setCompanyFilter(e.target.value)}
+                placeholder="Filter by company"
+                className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
+              />
+              <input
+                type="text"
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                placeholder="Filter by city/location"
+                className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)]"
+              />
+              <select
+                aria-label="Experience level"
+                value={experienceLevel}
+                onChange={(e) => setExperienceLevel(e.target.value as "all" | ExperienceLevel)}
+                className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+              >
+                <option value="all">All levels</option>
+                <option value="Intern">Intern</option>
+                <option value="Junior">Junior</option>
+                <option value="Mid">Mid</option>
+                <option value="Senior">Senior</option>
+                <option value="Lead">Lead</option>
+              </select>
+              <select
+                aria-label="Job type"
+                value={jobType}
+                onChange={(e) => setJobType(e.target.value as "all" | NormalizedJobType)}
+                className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+              >
+                <option value="all">All types</option>
+                <option value="Full-time">Full-time</option>
+                <option value="Part-time">Part-time</option>
+                <option value="Contract">Contract</option>
+                <option value="Internship">Internship</option>
+              </select>
+              <select
+                aria-label="Workplace"
+                value={workplace}
+                onChange={(e) => setWorkplace(e.target.value as "all" | WorkplaceMode)}
+                className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+              >
+                <option value="all">Remote &amp; Onsite</option>
+                <option value="Remote">Remote</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="Onsite">Onsite</option>
+              </select>
+              <select
+                aria-label="Platform"
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value as "all" | JobPlatform)}
+                className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+              >
+                <option value="all">All platforms</option>
+                <option value="himalayas">Himalayas</option>
+                <option value="jooble">Jooble</option>
+                <option value="greenhouse">Greenhouse</option>
+                <option value="lever">Lever</option>
+                <option value="ashby">Ashby</option>
+              </select>
+              <select
+                aria-label="Posted date"
+                value={maxDays}
+                onChange={(e) => setMaxDays(e.target.value as "all" | "7" | "30" | "60")}
+                className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+              >
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="60">Last 60 days</option>
+                <option value="all">Any date</option>
+              </select>
+              <select
+                aria-label="Sort by"
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(e.target.value as "relevance" | "newest" | "best_match")
+                }
+                className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+              >
+                <option value="relevance">Sort: Relevance</option>
+                <option value="newest">Sort: Newest</option>
+                {activeResume && <option value="best_match">Sort: Best match</option>}
+              </select>
+            </div>
+          )}
+
+          {(companyFilter ||
+            locationFilter ||
+            experienceLevel !== "all" ||
+            jobType !== "all" ||
+            workplace !== "all" ||
+            platform !== "all" ||
+            maxDays !== "60") && (
+            <div className="flex flex-wrap gap-2 sm:col-span-12">
+              {companyFilter && (
+                <button
+                  type="button"
+                  onClick={() => setCompanyFilter("")}
+                  className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:opacity-80"
+                >
+                  Company: {companyFilter} ×
+                </button>
+              )}
+              {locationFilter && (
+                <button
+                  type="button"
+                  onClick={() => setLocationFilter("")}
+                  className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:opacity-80"
+                >
+                  Location: {locationFilter} ×
+                </button>
+              )}
+              {experienceLevel !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setExperienceLevel("all")}
+                  className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:opacity-80"
+                >
+                  Level: {experienceLevel} ×
+                </button>
+              )}
+              {jobType !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setJobType("all")}
+                  className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:opacity-80"
+                >
+                  Type: {jobType} ×
+                </button>
+              )}
+              {workplace !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setWorkplace("all")}
+                  className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:opacity-80"
+                >
+                  Workplace: {workplace} ×
+                </button>
+              )}
+              {platform !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setPlatform("all")}
+                  className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:opacity-80"
+                >
+                  Platform: {platform} ×
+                </button>
+              )}
+              {maxDays !== "60" && (
+                <button
+                  type="button"
+                  onClick={() => setMaxDays("60")}
+                  className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:opacity-80"
+                >
+                  Date: {maxDays === "all" ? "Any" : `${maxDays}d`} ×
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 pt-1 sm:col-span-12 sm:grid-cols-3">
             <input
@@ -548,61 +721,104 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
           {filteredJobs.map((job, idx) => {
             const badge = PLATFORM_LABELS[job.platform];
             const locationText = job.locationSummary || job.location;
+            const match = activeResume ? matchMap.get(job.id) : undefined;
+            const initial = (job.company?.trim()[0] || "?").toUpperCase();
 
             return (
               <li key={`${job.platform}-${job.applyLink}-${idx}`}>
-                <article className="flex h-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <article className="flex h-full flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm transition hover:shadow-md">
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-base font-semibold leading-snug text-slate-900">
-                        {job.title}
-                      </h2>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-sm font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                          {initial}
+                        </div>
+                        <div className="min-w-0">
+                          <h2 className="text-base font-semibold leading-snug text-[var(--text)]">
+                            {job.title}
+                          </h2>
+                          <p className="mt-0.5 truncate text-sm font-medium text-[var(--muted)]">
+                            {job.company}
+                          </p>
+                        </div>
+                      </div>
                       <span
                         className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.badge}`}
                       >
                         {badge.name}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm font-medium text-slate-700">{job.company}</p>
-                    <p className="mt-2 truncate text-xs text-slate-600" title={locationText}>
+                    <p
+                      className="mt-2.5 truncate text-xs text-slate-600 dark:text-slate-400"
+                      title={locationText}
+                    >
                       {locationText}
                     </p>
-                    <p className="mt-1.5 text-xs font-medium text-slate-800">
+                    <p className="mt-1.5 text-xs font-medium text-slate-800 dark:text-slate-200">
                       {job.salary
                         ? `${job.salary}${job.currency && !job.salary.includes(job.currency) ? ` (${job.currency})` : ""}`
                         : "Salary not disclosed"}
                     </p>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                         {job.jobType}
                       </span>
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                         {job.remoteOrOnsite}
                       </span>
                       {job.experienceLevel !== "Not specified" && (
-                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">
+                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                           {job.experienceLevel}
                         </span>
                       )}
-                      {activeResume && matchMap.has(job.id) && (
-                        <>
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
-                              (matchMap.get(job.id)?.score ?? 0) >= 60
-                                ? "bg-emerald-50 text-emerald-700"
-                                : (matchMap.get(job.id)?.score ?? 0) >= 30
-                                  ? "bg-amber-50 text-amber-700"
-                                  : "bg-slate-100 text-slate-700"
-                            }`}
-                          >
-                            {matchMap.get(job.id)?.score}% match
+                      {match && (
+                        match.limitedInfo ? (
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                            No match data
                           </span>
-                          {matchMap.get(job.id)?.limitedInfo && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                              Limited info
+                        ) : (
+                          <div className="ml-auto flex items-center gap-1.5">
+                            <svg className="h-7 w-7 -rotate-90" viewBox="0 0 36 36">
+                              <circle
+                                cx="18"
+                                cy="18"
+                                r="15"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="3"
+                                className="text-slate-200 dark:text-slate-700"
+                              />
+                              <circle
+                                cx="18"
+                                cy="18"
+                                r="15"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="3"
+                                strokeDasharray={`${Math.round((match.score / 100) * 94.25)} 94.25`}
+                                strokeLinecap="round"
+                                className={
+                                  match.score >= 60
+                                    ? "text-emerald-500"
+                                    : match.score >= 30
+                                      ? "text-amber-500"
+                                      : "text-rose-500"
+                                }
+                              />
+                            </svg>
+                            <span
+                              className={`text-xs font-semibold ${
+                                match.score >= 60
+                                  ? "text-emerald-700 dark:text-emerald-400"
+                                  : match.score >= 30
+                                    ? "text-amber-700 dark:text-amber-400"
+                                    : "text-rose-700 dark:text-rose-400"
+                              }`}
+                            >
+                              {match.score}%
                             </span>
-                          )}
-                        </>
+                          </div>
+                        )
                       )}
                     </div>
 
