@@ -56,6 +56,9 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const query = searchParams.get("q") ?? searchParams.get("query") ?? "";
   const country = normalizeCountryCode(searchParams.get("country"));
+  const companyFilter = (searchParams.get("company") ?? "").trim().toLowerCase();
+  const locationFilter = (searchParams.get("location") ?? "").trim().toLowerCase();
+  const experienceFilter = (searchParams.get("experienceLevel") ?? "").trim();
   const nowMs = Date.now();
   const maxAgeDays = JOB_AGGREGATOR_SETTINGS.maxJobAgeDays;
 
@@ -121,7 +124,23 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  const jobs = deduplicateAndSortJobs(scoredItems);
+  const jobs = deduplicateAndSortJobs(scoredItems).filter((job) => {
+    if (companyFilter && !job.company.toLowerCase().includes(companyFilter)) {
+      return false;
+    }
+    if (locationFilter) {
+      const locHaystack = `${job.location} ${job.locationSummary ?? ""} ${job.locations.join(" ")}`.toLowerCase();
+      if (!locHaystack.includes(locationFilter)) return false;
+    }
+    if (
+      experienceFilter &&
+      experienceFilter !== "all" &&
+      job.experienceLevel !== experienceFilter
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   return NextResponse.json({
     query: query.trim(),

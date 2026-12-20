@@ -14,6 +14,13 @@ export type NormalizedJobType =
   | "Contract"
   | "Other";
 
+export type ExperienceLevel =
+  | "Fresher/Intern"
+  | "0-2 yrs"
+  | "3-5 yrs"
+  | "5+ yrs"
+  | "Not specified";
+
 /**
  * Common job format returned by every provider and /api/jobs.
  */
@@ -27,6 +34,7 @@ export interface JobListing {
   salary: string | null;
   currency: string | null;
   jobType: NormalizedJobType;
+  experienceLevel: ExperienceLevel;
   remoteOrOnsite: WorkplaceMode;
   visaSponsorship: boolean | null;
   platform: JobPlatform;

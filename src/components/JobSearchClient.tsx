@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import type { JobListing, JobPlatform, NormalizedJobType, WorkplaceMode } from "@/types/job";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import type {
+  ExperienceLevel,
+  JobListing,
+  JobPlatform,
+  NormalizedJobType,
+  WorkplaceMode,
+} from "@/types/job";
 
 interface ProviderStatus {
   platform: JobPlatform;
@@ -48,9 +56,13 @@ function formatRelativeDate(iso: string | null): string {
   return `${diffDays} days ago`;
 }
 
-export function JobSearchClient() {
+export function JobSearchClient({ userId = null }: { userId?: string | null }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("IN");
+  const [companyFilter, setCompanyFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [experienceLevel, setExperienceLevel] = useState<"all" | ExperienceLevel>("all");
   const [jobType, setJobType] = useState<"all" | NormalizedJobType>("all");
   const [workplace, setWorkplace] = useState<"all" | WorkplaceMode>("all");
   const [platform, setPlatform] = useState<"all" | JobPlatform>("all");
@@ -60,39 +72,107 @@ export function JobSearchClient() {
   const [data, setData] = useState<JobsApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [savedLinks, setSavedLinks] = useState<Set<string>>(new Set());
+  const [savingLink, setSavingLink] = useState<string | null>(null);
 
-  const fetchJobs = useCallback(async (q: string, c: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ country: c });
-      if (q.trim()) params.set("q", q.trim());
-      const res = await fetch(`/api/jobs?${params.toString()}`);
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const json = (await res.json()) as JobsApiResponse;
-      setData(json);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load jobs.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchJobs = useCallback(
+    async (
+      q: string,
+      c: string,
+      opts?: { company?: string; location?: string; experienceLevel?: string }
+    ) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams({ country: c });
+        if (q.trim()) params.set("q", q.trim());
+        if (opts?.company?.trim()) params.set("company", opts.company.trim());
+        if (opts?.location?.trim()) params.set("location", opts.location.trim());
+        if (opts?.experienceLevel && opts.experienceLevel !== "all") {
+          params.set("experienceLevel", opts.experienceLevel);
+        }
+        const res = await fetch(`/api/jobs?${params.toString()}`);
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        const json = (await res.json()) as JobsApiResponse;
+        setData(json);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load jobs.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     void fetchJobs("", "IN");
   }, [fetchJobs]);
 
+  useEffect(() => {
+    if (!userId) return;
+    const supabase = createClient();
+    supabase
+      .from("applications")
+      .select("apply_link")
+      .then(({ data: rows }) => {
+        if (rows) {
+          setSavedLinks(new Set(rows.map((r) => r.apply_link as string)));
+        }
+      });
+  }, [userId]);
+
+  const handleSaveJob = async (job: JobListing) => {
+    if (!userId) {
+      router.push("/login");
+      return;
+    }
+    if (savedLinks.has(job.applyLink)) return;
+    setSavingLink(job.applyLink);
+    try {
+      const supabase = createClient();
+      const { error: insertError } = await supabase.from("applications").insert({
+        user_id: userId,
+        title: job.title,
+        company: job.company,
+        location: job.locationSummary || job.location,
+        salary: job.salary,
+        currency: job.currency,
+        job_type: job.jobType,
+        platform: job.platform,
+        apply_link: job.applyLink,
+        status: "Saved",
+      });
+      if (!insertError) {
+        setSavedLinks((prev) => new Set(prev).add(job.applyLink));
+      }
+    } finally {
+      setSavingLink(null);
+    }
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    void fetchJobs(query, country);
+    void fetchJobs(query, country, {
+      company: companyFilter,
+      location: locationFilter,
+      experienceLevel,
+    });
   };
 
   const filteredJobs = useMemo(() => {
     const list = data?.jobs ?? [];
     const now = Date.now();
     const daysLimit = maxDays === "all" ? null : Number(maxDays);
+    const compNeedle = companyFilter.trim().toLowerCase();
+    const locNeedle = locationFilter.trim().toLowerCase();
 
     const filtered = list.filter((job) => {
+      if (compNeedle && !job.company.toLowerCase().includes(compNeedle)) return false;
+      if (locNeedle) {
+        const locHaystack = `${job.location} ${job.locationSummary ?? ""} ${job.locations.join(" ")}`.toLowerCase();
+        if (!locHaystack.includes(locNeedle)) return false;
+      }
+      if (experienceLevel !== "all" && job.experienceLevel !== experienceLevel) return false;
       if (jobType !== "all" && job.jobType !== jobType) return false;
       if (workplace !== "all" && job.remoteOrOnsite !== workplace) return false;
       if (platform !== "all" && job.platform !== platform) return false;
@@ -114,7 +194,17 @@ export function JobSearchClient() {
       });
     }
     return filtered;
-  }, [data?.jobs, jobType, maxDays, platform, sortBy, workplace]);
+  }, [
+    companyFilter,
+    data?.jobs,
+    experienceLevel,
+    jobType,
+    locationFilter,
+    maxDays,
+    platform,
+    sortBy,
+    workplace,
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
@@ -169,6 +259,38 @@ export function JobSearchClient() {
             >
               {loading ? "Searching..." : "Search"}
             </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 pt-1 sm:col-span-12 sm:grid-cols-3">
+            <input
+              aria-label="Company"
+              type="text"
+              value={companyFilter}
+              onChange={(e) => setCompanyFilter(e.target.value)}
+              placeholder="Filter by company (e.g. Stripe)"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-800 placeholder:text-slate-400"
+            />
+            <input
+              aria-label="Location"
+              type="text"
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              placeholder="Filter by location (e.g. Bengaluru)"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-800 placeholder:text-slate-400"
+            />
+            <select
+              aria-label="Experience level"
+              value={experienceLevel}
+              onChange={(e) => setExperienceLevel(e.target.value as "all" | ExperienceLevel)}
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+            >
+              <option value="all">All experience levels</option>
+              <option value="Fresher/Intern">Fresher/Intern</option>
+              <option value="0-2 yrs">0-2 yrs</option>
+              <option value="3-5 yrs">3-5 yrs</option>
+              <option value="5+ yrs">5+ yrs</option>
+              <option value="Not specified">Not specified</option>
+            </select>
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-1 sm:col-span-12 sm:grid-cols-5">
@@ -321,21 +443,44 @@ export function JobSearchClient() {
                       <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
                         {job.remoteOrOnsite}
                       </span>
+                      {job.experienceLevel !== "Not specified" && (
+                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">
+                          {job.experienceLevel}
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                     <span className="text-xs text-slate-500">
                       {formatRelativeDate(job.postedDate)}
                     </span>
-                    <a
-                      href={job.applyLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-600"
-                    >
-                      Apply
-                    </a>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveJob(job)}
+                        disabled={savedLinks.has(job.applyLink) || savingLink === job.applyLink}
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                          savedLinks.has(job.applyLink)
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {savedLinks.has(job.applyLink)
+                          ? "Saved ✓"
+                          : savingLink === job.applyLink
+                            ? "Saving..."
+                            : "Save"}
+                      </button>
+                      <a
+                        href={job.applyLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-600"
+                      >
+                        Apply
+                      </a>
+                    </div>
                   </div>
                 </article>
               </li>

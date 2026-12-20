@@ -1,6 +1,7 @@
 import { GREENHOUSE_BOARDS } from "@/lib/company-boards";
 import {
   detectCountryFromLocation,
+  detectExperienceLevel,
   detectVisaSponsorship,
   formatOriginalSalary,
   inferWorkplaceMode,
@@ -115,6 +116,7 @@ export async function fetchGreenhouseJobs(
             salary,
             currency,
             jobType: normalizeJobType(rawJobType, title),
+            experienceLevel: detectExperienceLevel(title, plainDescription),
             remoteOrOnsite: inferWorkplaceMode(
               null,
               null,

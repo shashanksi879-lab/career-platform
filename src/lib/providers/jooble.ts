@@ -1,5 +1,6 @@
 import {
   detectCountryFromLocation,
+  detectExperienceLevel,
   inferWorkplaceMode,
   normalizeJobType,
   stripHtml,
@@ -117,6 +118,7 @@ function normalizeJoobleCandidate(
       salary,
       currency: extractCurrency(salary, defaultCurrency),
       jobType: normalizeJobType(raw.type, title),
+      experienceLevel: detectExperienceLevel(title, snippetText),
       remoteOrOnsite: inferWorkplaceMode(
         raw.type,
         null,

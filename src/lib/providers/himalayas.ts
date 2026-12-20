@@ -1,5 +1,6 @@
 import {
   detectCountryFromLocation,
+  detectExperienceLevel,
   detectVisaSponsorship,
   formatOriginalSalary,
   normalizeJobType,
@@ -81,6 +82,7 @@ function normalizeHimalayasCandidate(
       salary,
       currency,
       jobType: normalizeJobType(raw.employmentType, title),
+      experienceLevel: detectExperienceLevel(title, plainDescription),
       remoteOrOnsite: "Remote",
       visaSponsorship: detectVisaSponsorship(plainDescription),
       platform: "himalayas",

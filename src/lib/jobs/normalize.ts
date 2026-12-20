@@ -1,4 +1,8 @@
-import type { NormalizedJobType, WorkplaceMode } from "@/types/job";
+import type {
+  ExperienceLevel,
+  NormalizedJobType,
+  WorkplaceMode,
+} from "@/types/job";
 
 const COUNTRY_CONFIG: Record<
   string,
@@ -269,6 +273,48 @@ export function normalizeJobType(
   }
 
   return "Other";
+}
+
+/**
+ * Detects experience level from job title first, then description/skills text.
+ */
+export function detectExperienceLevel(
+  title?: string | null,
+  text?: string | null
+): ExperienceLevel {
+  const combined = `${title ?? ""} ${text ?? ""}`.toLowerCase();
+
+  if (
+    /\b(intern|internship|trainee|fresher|graduate|entry[\s-]*level|apprentice|co-op|coop|0[\s-]*[-–]\s*1\s*y(ea)?rs?)\b/i.test(
+      combined
+    )
+  ) {
+    return "Fresher/Intern";
+  }
+
+  if (
+    /\b(5\+|6\+|7\+|8\+|10\+|[5-9]\s*[-–]\s*\d+\s*y(ea)?rs?|staff|principal|distinguished|architect|director|vp|head of)\b/i.test(
+      combined
+    )
+  ) {
+    return "5+ yrs";
+  }
+
+  if (
+    /\b(3\+|4\+|3\s*[-–]\s*5\s*y(ea)?rs?|senior|sr\.?|lead)\b/i.test(combined)
+  ) {
+    return "3-5 yrs";
+  }
+
+  if (
+    /\b(0\s*[-–]\s*2\s*y(ea)?rs?|1\s*[-–]\s*2\s*y(ea)?rs?|1\+|2\+|junior|jr\.?|associate|sde[\s-]*1|sde[\s-]*i)\b/i.test(
+      combined
+    )
+  ) {
+    return "0-2 yrs";
+  }
+
+  return "Not specified";
 }
 
 export function stripHtml(html?: string | null): string {

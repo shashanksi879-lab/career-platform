@@ -7,20 +7,24 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   let userEmail: string | null = null;
+  let userId: string | null = null;
+
   if (getSupabaseConfig().isConfigured) {
     try {
       const supabase = await createClient();
       const { data } = await supabase.auth.getUser();
       userEmail = data.user?.email ?? null;
+      userId = data.user?.id ?? null;
     } catch {
       userEmail = null;
+      userId = null;
     }
   }
 
   return (
     <main className="min-h-dvh bg-slate-50">
       <SiteHeader userEmail={userEmail} />
-      <JobSearchClient />
+      <JobSearchClient userId={userId} />
     </main>
   );
 }

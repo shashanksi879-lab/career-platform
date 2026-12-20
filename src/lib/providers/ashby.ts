@@ -1,6 +1,7 @@
 import { ASHBY_BOARDS } from "@/lib/company-boards";
 import {
   detectCountryFromLocation,
+  detectExperienceLevel,
   detectVisaSponsorship,
   formatOriginalSalary,
   inferWorkplaceMode,
@@ -128,6 +129,7 @@ export async function fetchAshbyJobs(
             salary,
             currency,
             jobType: normalizeJobType(raw.employmentType, title),
+            experienceLevel: detectExperienceLevel(title, raw.descriptionPlain),
             remoteOrOnsite: inferWorkplaceMode(
               raw.workplaceType,
               raw.isRemote,

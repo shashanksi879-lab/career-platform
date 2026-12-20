@@ -1,6 +1,7 @@
 import { LEVER_BOARDS } from "@/lib/company-boards";
 import {
   detectCountryFromLocation,
+  detectExperienceLevel,
   detectVisaSponsorship,
   formatOriginalSalary,
   inferWorkplaceMode,
@@ -106,6 +107,7 @@ export async function fetchLeverJobs(
             salary,
             currency: salary ? currency : null,
             jobType: normalizeJobType(raw.categories?.commitment, title),
+            experienceLevel: detectExperienceLevel(title, raw.descriptionPlain),
             remoteOrOnsite: inferWorkplaceMode(
               raw.workplaceType,
               null,

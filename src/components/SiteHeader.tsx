@@ -22,7 +22,19 @@ export function SiteHeader({ userEmail }: { userEmail: string | null }) {
         <div className="flex items-center gap-3 text-xs sm:text-sm">
           {userEmail ? (
             <>
-              <span className="max-w-44 truncate text-slate-600 sm:max-w-none">
+              <Link
+                href="/dashboard"
+                className="rounded-lg bg-slate-100 px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-200"
+              >
+                Dashboard
+              </Link>
+              <Link
+                href="/resume"
+                className="rounded-lg bg-slate-100 px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-200"
+              >
+                Resume
+              </Link>
+              <span className="hidden max-w-44 truncate text-slate-600 sm:inline sm:max-w-none">
                 {userEmail}
               </span>
               <button
