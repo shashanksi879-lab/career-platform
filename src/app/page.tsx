@@ -22,7 +22,7 @@ export default async function HomePage() {
   }
 
   return (
-    <main className="min-h-dvh bg-slate-50">
+    <main className="min-h-dvh bg-[var(--bg)]">
       <SiteHeader userEmail={userEmail} />
       <JobSearchClient userId={userId} />
     </main>

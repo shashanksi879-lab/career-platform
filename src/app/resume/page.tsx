@@ -22,7 +22,7 @@ export default async function ResumePage() {
     .order("created_at", { ascending: false });
 
   return (
-    <main className="min-h-dvh bg-slate-50">
+    <main className="min-h-dvh bg-[var(--bg)]">
       <SiteHeader userEmail={user.email ?? null} />
       <ResumeClient userId={user.id} initialResumes={(rows ?? []) as ResumeRecord[]} />
     </main>

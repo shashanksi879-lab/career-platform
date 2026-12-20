@@ -220,8 +220,8 @@ export function DashboardClient({
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Application Tracker</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-bold text-[var(--text)]">Application Tracker</h1>
+          <p className="mt-1 text-sm text-[var(--muted)]">
             Track your saved jobs, deadlines, interview dates, and application statuses.
           </p>
         </div>
@@ -235,7 +235,7 @@ export function DashboardClient({
           </button>
           <Link
             href="/"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--bg)]"
           >
             Back to Job Search
           </Link>
@@ -245,9 +245,9 @@ export function DashboardClient({
       {showAddForm && (
         <form
           onSubmit={handleAddManual}
-          className="mb-6 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-12"
+          className="mb-6 grid grid-cols-1 gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm sm:grid-cols-12"
         >
-          <h2 className="text-sm font-semibold text-slate-900 sm:col-span-12">
+          <h2 className="text-sm font-semibold text-[var(--text)] sm:col-span-12">
             Add application manually
           </h2>
           <input
@@ -255,38 +255,38 @@ export function DashboardClient({
             placeholder="Job title *"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+            className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
           />
           <input
             required
             placeholder="Company *"
             value={newCompany}
             onChange={(e) => setNewCompany(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+            className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
           />
           <input
             placeholder="Platform (e.g. LinkedIn, Internshala, Naukri)"
             value={newPlatform}
             onChange={(e) => setNewPlatform(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+            className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
           />
           <input
             placeholder="Location"
             value={newLocation}
             onChange={(e) => setNewLocation(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+            className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
           />
           <input
             type="url"
             placeholder="Apply link (optional)"
             value={newApplyLink}
             onChange={(e) => setNewApplyLink(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+            className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
           />
           <select
             value={newStatus}
             onChange={(e) => setNewStatus(e.target.value as ApplicationStatus)}
-            className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs sm:col-span-4"
+            className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs sm:col-span-4"
           >
             {APPLICATION_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -295,30 +295,30 @@ export function DashboardClient({
             ))}
           </select>
           <div className="sm:col-span-3">
-            <label className="mb-1 block text-[11px] text-slate-500">Deadline</label>
+            <label className="mb-1 block text-[11px] text-[var(--muted)]">Deadline</label>
             <input
               type="date"
               value={newDeadline}
               onChange={(e) => setNewDeadline(e.target.value)}
-              className="min-h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs"
+              className="min-h-10 w-full rounded-lg border border-[var(--border)] px-2.5 text-xs"
             />
           </div>
           <div className="sm:col-span-3">
-            <label className="mb-1 block text-[11px] text-slate-500">Interview date</label>
+            <label className="mb-1 block text-[11px] text-[var(--muted)]">Interview date</label>
             <input
               type="date"
               value={newInterviewDate}
               onChange={(e) => setNewInterviewDate(e.target.value)}
-              className="min-h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs"
+              className="min-h-10 w-full rounded-lg border border-[var(--border)] px-2.5 text-xs"
             />
           </div>
           <div className="sm:col-span-6">
-            <label className="mb-1 block text-[11px] text-slate-500">Notes</label>
+            <label className="mb-1 block text-[11px] text-[var(--muted)]">Notes</label>
             <input
               placeholder="Notes..."
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
-              className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-xs"
+              className="min-h-10 w-full rounded-lg border border-[var(--border)] px-3 text-xs"
             />
           </div>
           <div className="flex justify-end sm:col-span-12">
@@ -337,10 +337,10 @@ export function DashboardClient({
         {Object.entries(counts).map(([label, value]) => (
           <div
             key={label}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+            className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm"
           >
-            <p className="text-xs font-medium text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
+            <p className="text-xs font-medium text-[var(--muted)]">{label}</p>
+            <p className="mt-1 text-2xl font-bold text-[var(--text)]">{value}</p>
           </div>
         ))}
       </section>
@@ -350,10 +350,10 @@ export function DashboardClient({
           <h2 className="text-sm font-semibold text-indigo-950">
             Upcoming (Next 7 days)
           </h2>
-          <ul className="mt-2 space-y-1.5 text-xs text-slate-700">
+          <ul className="mt-2 space-y-1.5 text-xs text-[var(--text)]">
             {upcomingItems.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-white px-2 py-0.5 font-semibold text-indigo-700">
+                <span className="rounded bg-[var(--card)] px-2 py-0.5 font-semibold text-indigo-700">
                   {item.date}
                 </span>
                 <span className="font-medium">{item.kind}:</span>
@@ -373,9 +373,9 @@ export function DashboardClient({
       )}
 
       {apps.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="text-base font-semibold text-slate-900">No saved jobs yet</p>
-          <p className="mt-1 text-sm text-slate-600">
+        <div className="mt-6 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)] p-10 text-center">
+          <p className="text-base font-semibold text-[var(--text)]">No saved jobs yet</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">
             Save jobs from the search page to track them here.
           </p>
         </div>
@@ -384,17 +384,17 @@ export function DashboardClient({
           {apps.map((app) => (
             <li
               key={app.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">{app.title}</h2>
-                  <p className="text-sm font-medium text-slate-700">
+                  <h2 className="text-base font-semibold text-[var(--text)]">{app.title}</h2>
+                  <p className="text-sm font-medium text-[var(--text)]">
                     {app.company}
                     {app.location ? ` • ${app.location}` : ""}
                   </p>
                   {app.salary && (
-                    <p className="mt-1 text-xs text-slate-600">{app.salary}</p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">{app.salary}</p>
                   )}
                 </div>
 
@@ -414,7 +414,7 @@ export function DashboardClient({
                     onClick={() =>
                       editingId === app.id ? setEditingId(null) : startEdit(app)
                     }
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] hover:bg-[var(--bg)]"
                   >
                     {editingId === app.id ? "Cancel" : "Edit"}
                   </button>
@@ -435,37 +435,37 @@ export function DashboardClient({
                     value={editDraft.title ?? ""}
                     onChange={(e) => setEditDraft({ ...editDraft, title: e.target.value })}
                     placeholder="Job title"
-                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+                    className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
                   />
                   <input
                     value={editDraft.company ?? ""}
                     onChange={(e) => setEditDraft({ ...editDraft, company: e.target.value })}
                     placeholder="Company"
-                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+                    className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
                   />
                   <input
                     value={editDraft.platform ?? ""}
                     onChange={(e) => setEditDraft({ ...editDraft, platform: e.target.value })}
                     placeholder="Platform"
-                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+                    className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
                   />
                   <input
                     value={editDraft.location ?? ""}
                     onChange={(e) => setEditDraft({ ...editDraft, location: e.target.value })}
                     placeholder="Location"
-                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+                    className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
                   />
                   <input
                     value={editDraft.apply_link ?? ""}
                     onChange={(e) => setEditDraft({ ...editDraft, apply_link: e.target.value })}
                     placeholder="Apply link (optional)"
-                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-4"
+                    className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-4"
                   />
                   <input
                     type="date"
                     value={editDraft.deadline ?? ""}
                     onChange={(e) => setEditDraft({ ...editDraft, deadline: e.target.value })}
-                    className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs sm:col-span-2"
+                    className="min-h-10 rounded-lg border border-[var(--border)] px-2.5 text-xs sm:col-span-2"
                   />
                   <input
                     type="date"
@@ -473,13 +473,13 @@ export function DashboardClient({
                     onChange={(e) =>
                       setEditDraft({ ...editDraft, interview_date: e.target.value })
                     }
-                    className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs sm:col-span-2"
+                    className="min-h-10 rounded-lg border border-[var(--border)] px-2.5 text-xs sm:col-span-2"
                   />
                   <input
                     value={editDraft.notes ?? ""}
                     onChange={(e) => setEditDraft({ ...editDraft, notes: e.target.value })}
                     placeholder="Notes"
-                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs sm:col-span-10"
+                    className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-xs sm:col-span-10"
                   />
                   <button
                     type="button"
@@ -493,7 +493,7 @@ export function DashboardClient({
               ) : (
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <div className="sm:col-span-3">
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
                     Status
                   </label>
                   <select
@@ -504,7 +504,7 @@ export function DashboardClient({
                         status: e.target.value as ApplicationStatus,
                       })
                     }
-                    className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+                    className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs text-[var(--text)]"
                   >
                     {APPLICATION_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -515,7 +515,7 @@ export function DashboardClient({
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
                     Interview date (optional)
                   </label>
                   <input
@@ -527,12 +527,12 @@ export function DashboardClient({
                         interview_date: e.target.value || null,
                       })
                     }
-                    className="min-h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs text-slate-800"
+                    className="min-h-10 w-full rounded-lg border border-[var(--border)] px-2.5 text-xs text-[var(--text)]"
                   />
                 </div>
 
                 <div className="sm:col-span-6">
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
                     Notes
                   </label>
                   <input
@@ -545,7 +545,7 @@ export function DashboardClient({
                         void updateRow(app.id, { notes: next });
                       }
                     }}
-                    className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-xs text-slate-800"
+                    className="min-h-10 w-full rounded-lg border border-[var(--border)] px-3 text-xs text-[var(--text)]"
                   />
                 </div>
               </div>

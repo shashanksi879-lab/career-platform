@@ -97,6 +97,11 @@ export async function GET(request: NextRequest) {
     }
 
     const providerResult = result.value;
+    if (providerResult.status === "error") {
+      console.error(
+        `[jobs] provider=${providerResult.platform} error=${providerResult.error ?? "unknown"}`
+      );
+    }
     let validCount = 0;
 
     for (const candidate of providerResult.candidates) {

@@ -140,24 +140,24 @@ export function ResumeAnalyzer({
   return (
     <section
       aria-label="Analyze Resume"
-      className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+      className="mt-10 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Analyze Resume</h2>
-          <p className="mt-0.5 text-xs text-slate-600">
+          <h2 className="text-lg font-bold text-[var(--text)]">Analyze Resume</h2>
+          <p className="mt-0.5 text-xs text-[var(--muted)]">
             Get an AI &amp; ATS review tailored to your target role (up to 10 analyses/day).
           </p>
         </div>
         {remainingToday !== null && (
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-[var(--text)]">
             {remainingToday} left today
           </span>
         )}
       </div>
 
       {resumes.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-600">
+        <p className="mt-4 text-sm text-[var(--muted)]">
           Save a resume above to run an AI analysis.
         </p>
       ) : (
@@ -166,7 +166,7 @@ export function ResumeAnalyzer({
             <div>
               <label
                 htmlFor="analyze-resume-select"
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-semibold text-[var(--text)]"
               >
                 Saved Resume
               </label>
@@ -174,7 +174,7 @@ export function ResumeAnalyzer({
                 id="analyze-resume-select"
                 value={selectedResumeId}
                 onChange={(e) => setResumeId(e.target.value)}
-                className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                className="mt-1 min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 text-sm text-[var(--text)]"
               >
                 {resumes.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -187,7 +187,7 @@ export function ResumeAnalyzer({
             <div>
               <label
                 htmlFor="analyze-company"
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-semibold text-[var(--text)]"
               >
                 Target Company
               </label>
@@ -198,14 +198,14 @@ export function ResumeAnalyzer({
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
                 placeholder="e.g. Stripe"
-                className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900"
+                className="mt-1 min-h-10 w-full rounded-lg border border-[var(--border)] px-3 text-sm text-[var(--text)]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="analyze-role"
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-semibold text-[var(--text)]"
               >
                 Target Role
               </label>
@@ -216,7 +216,7 @@ export function ResumeAnalyzer({
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
                 placeholder="e.g. Frontend Engineer"
-                className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900"
+                className="mt-1 min-h-10 w-full rounded-lg border border-[var(--border)] px-3 text-sm text-[var(--text)]"
               />
             </div>
           </div>
@@ -224,9 +224,9 @@ export function ResumeAnalyzer({
           <div>
             <label
               htmlFor="analyze-jd"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-[var(--text)]"
             >
-              Job Description <span className="font-normal text-slate-500">(optional)</span>
+              Job Description <span className="font-normal text-[var(--muted)]">(optional)</span>
             </label>
             <textarea
               id="analyze-jd"
@@ -234,7 +234,7 @@ export function ResumeAnalyzer({
               value={jobDescription}
               onChange={(e) => setJobDescription(e.target.value)}
               placeholder="Paste the job description here for a more accurate skill-gap and ATS check..."
-              className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed text-slate-800"
+              className="mt-1 w-full rounded-xl border border-[var(--border)] p-3 text-xs leading-relaxed text-[var(--text)]"
             />
           </div>
 
@@ -255,20 +255,20 @@ export function ResumeAnalyzer({
       )}
 
       {result && (
-        <div className="mt-6 space-y-5 border-t border-slate-200 pt-6">
+        <div className="mt-6 space-y-5 border-t border-[var(--border)] pt-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs font-medium text-slate-600">Overall Score</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">
+            <div className="rounded-xl bg-[var(--bg)] p-4">
+              <p className="text-xs font-medium text-[var(--muted)]">Overall Score</p>
+              <p className="mt-1 text-2xl font-bold text-[var(--text)]">
                 {result.overallScore}
-                <span className="text-sm font-normal text-slate-500"> / 100</span>
+                <span className="text-sm font-normal text-[var(--muted)]"> / 100</span>
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs font-medium text-slate-600">ATS Score</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">
+            <div className="rounded-xl bg-[var(--bg)] p-4">
+              <p className="text-xs font-medium text-[var(--muted)]">ATS Score</p>
+              <p className="mt-1 text-2xl font-bold text-[var(--text)]">
                 {result.atsScore}
-                <span className="text-sm font-normal text-slate-500"> / 100</span>
+                <span className="text-sm font-normal text-[var(--muted)]"> / 100</span>
               </p>
             </div>
           </div>
@@ -292,7 +292,7 @@ export function ResumeAnalyzer({
             />
           </div>
 
-          <div className="border-t border-slate-200 pt-4">
+          <div className="border-t border-[var(--border)] pt-4">
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -314,14 +314,14 @@ export function ResumeAnalyzer({
                 )}
                 <div className="grid gap-4 lg:grid-cols-2">
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                       Original Resume
                     </label>
                     <textarea
                       readOnly
                       value={selectedResume?.content ?? ""}
                       rows={14}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700"
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--text)]"
                     />
                   </div>
                   <div>
@@ -336,7 +336,7 @@ export function ResumeAnalyzer({
                       value={tailoredText}
                       onChange={(e) => setTailoredText(e.target.value)}
                       rows={14}
-                      className="w-full rounded-xl border border-indigo-200 bg-white p-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-xl border border-indigo-200 bg-[var(--card)] p-3 text-xs text-[var(--text)] focus:border-indigo-500 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -376,7 +376,7 @@ export function ResumeAnalyzer({
                         )
                       }
                       disabled={!tailoredText.trim()}
-                      className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--bg)] disabled:opacity-50"
                     >
                       Download DOCX
                     </button>
@@ -389,7 +389,7 @@ export function ResumeAnalyzer({
                         )
                       }
                       disabled={!tailoredText.trim()}
-                      className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--bg)] disabled:opacity-50"
                     >
                       Download PDF
                     </button>
@@ -424,12 +424,12 @@ function ResultList({
   emptyText: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 p-4">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">{title}</h3>
+    <div className="rounded-xl border border-[var(--border)] p-4">
+      <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">{title}</h3>
       {items.length === 0 ? (
-        <p className="mt-2 text-xs text-slate-500">{emptyText}</p>
+        <p className="mt-2 text-xs text-[var(--muted)]">{emptyText}</p>
       ) : (
-        <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-700">
+        <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-[var(--text)]">
           {items.map((item, idx) => (
             <li key={idx}>{item}</li>
           ))}

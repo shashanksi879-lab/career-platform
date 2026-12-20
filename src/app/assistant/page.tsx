@@ -22,7 +22,7 @@ export default async function AssistantPage() {
     .order("created_at", { ascending: false });
 
   return (
-    <main className="min-h-dvh bg-slate-50">
+    <main className="min-h-dvh bg-[var(--bg)]">
       <SiteHeader userEmail={user.email ?? null} />
       <AssistantClient resumes={(rows ?? []) as ResumeRecord[]} />
     </main>

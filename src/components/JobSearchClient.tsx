@@ -17,6 +17,7 @@ interface JobMatchExplanation {
   matchedSkills: string[];
   missingSkills: string[];
   explanation: string;
+  titleOnly?: boolean;
 }
 
 interface ProviderStatus {
@@ -62,6 +63,10 @@ function formatRelativeDate(iso: string | null): string {
   if (diffDays <= 0) return "Today";
   if (diffDays === 1) return "1 day ago";
   return `${diffDays} days ago`;
+}
+
+function getJobKey(job: JobListing): string {
+  return job.id || job.applyLink || `${job.platform}:${job.company}:${job.title}`;
 }
 
 export function JobSearchClient({ userId = null }: { userId?: string | null }) {
@@ -157,7 +162,7 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
     if (!activeResume || !data?.jobs) return map;
     for (const job of data.jobs) {
       map.set(
-        job.id,
+        getJobKey(job),
         computeJobMatch(activeResume.content, {
           title: job.title,
           description: job.description,
@@ -169,10 +174,11 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
 
   const handleExplainMatch = async (job: JobListing) => {
     if (!activeResume) return;
-    setExplainingJobId(job.id);
+    const jobKey = getJobKey(job);
+    setExplainingJobId(jobKey);
     setExplainErrors((prev) => {
       const next = { ...prev };
-      delete next[job.id];
+      delete next[jobKey];
       return next;
     });
     try {
@@ -181,7 +187,7 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           resumeId: activeResume.id,
-          jobId: job.id,
+          jobId: jobKey,
           jobTitle: job.title,
           company: job.company,
           jobDescription: job.description ?? "",
@@ -191,22 +197,23 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
       if (!res.ok) {
         setExplainErrors((prev) => ({
           ...prev,
-          [job.id]: json.error || "Could not explain match.",
+          [jobKey]: json.error || "Could not explain match.",
         }));
       } else {
         setMatchExplanations((prev) => ({
           ...prev,
-          [job.id]: {
+          [jobKey]: {
             matchedSkills: Array.isArray(json.matchedSkills) ? json.matchedSkills : [],
             missingSkills: Array.isArray(json.missingSkills) ? json.missingSkills : [],
             explanation: typeof json.explanation === "string" ? json.explanation : "",
+            titleOnly: Boolean(json.titleOnly),
           },
         }));
       }
     } catch {
       setExplainErrors((prev) => ({
         ...prev,
-        [job.id]: "Network error explaining match.",
+        [jobKey]: "Network error explaining match.",
       }));
     } finally {
       setExplainingJobId(null);
@@ -280,8 +287,8 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
 
     if (sortBy === "best_match") {
       return [...filtered].sort((a, b) => {
-        const sA = matchMap.get(a.id)?.score ?? -1;
-        const sB = matchMap.get(b.id)?.score ?? -1;
+        const sA = matchMap.get(getJobKey(a))?.score ?? -1;
+        const sB = matchMap.get(getJobKey(b))?.score ?? -1;
         return sB - sA;
       });
     }
@@ -633,8 +640,8 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
           </div>
 
           {userId && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs">
-              <label htmlFor="active-resume" className="font-medium text-slate-700">
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3 text-xs sm:col-span-12">
+              <label htmlFor="active-resume" className="font-medium text-[var(--muted)]">
                 Active resume:
               </label>
               {resumes.length > 0 ? (
@@ -646,7 +653,7 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
                     setMatchExplanations({});
                     setExplainErrors({});
                   }}
-                  className="min-h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+                  className="min-h-8 rounded-lg border border-[var(--border)] bg-[var(--input)] px-2.5 text-xs text-[var(--text)]"
                 >
                   <option value="">None</option>
                   {resumes.map((r) => (
@@ -656,7 +663,7 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
                   ))}
                 </select>
               ) : (
-                <span className="text-slate-500">
+                <span className="text-[var(--muted)]">
                   No saved resumes yet. Upload one on the Resume page to see match scores.
                 </span>
               )}
@@ -721,7 +728,8 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
           {filteredJobs.map((job, idx) => {
             const badge = PLATFORM_LABELS[job.platform];
             const locationText = job.locationSummary || job.location;
-            const match = activeResume ? matchMap.get(job.id) : undefined;
+            const jobKey = getJobKey(job);
+            const match = activeResume ? matchMap.get(jobKey) : undefined;
             const initial = (job.company?.trim()[0] || "?").toUpperCase();
 
             return (
@@ -824,34 +832,57 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
 
                     {activeResume && (
                       <div className="mt-3">
-                        {!matchExplanations[job.id] && (
-                          <button
-                            type="button"
-                            onClick={() => void handleExplainMatch(job)}
-                            disabled={explainingJobId === job.id}
-                            className="text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
-                          >
-                            {explainingJobId === job.id
-                              ? "Analyzing match..."
-                              : "Why this match?"}
-                          </button>
+                        {!matchExplanations[jobKey] && (
+                          !job.description?.trim() ? (
+                            <div className="space-y-1">
+                              <p className="text-xs text-[var(--muted)]">
+                                No job description available, so a detailed match isn&apos;t possible.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => void handleExplainMatch(job)}
+                                disabled={explainingJobId === jobKey}
+                                className="text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50 dark:text-indigo-400"
+                              >
+                                {explainingJobId === jobKey
+                                  ? "Analyzing title..."
+                                  : "Check title-only match"}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleExplainMatch(job)}
+                              disabled={explainingJobId === jobKey}
+                              className="text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50 dark:text-indigo-400"
+                            >
+                              {explainingJobId === jobKey
+                                ? "Analyzing match..."
+                                : "Why this match?"}
+                            </button>
+                          )
                         )}
-                        {explainErrors[job.id] && (
-                          <p className="mt-1 text-xs text-rose-600">{explainErrors[job.id]}</p>
+                        {explainErrors[jobKey] && (
+                          <p className="mt-1 text-xs text-rose-600">{explainErrors[jobKey]}</p>
                         )}
-                        {matchExplanations[job.id] && (
-                          <div className="mt-2 rounded-lg border border-indigo-100 bg-indigo-50/50 p-2.5 text-xs text-slate-700">
-                            <p>{matchExplanations[job.id].explanation}</p>
-                            {matchExplanations[job.id].matchedSkills.length > 0 && (
-                              <p className="mt-1.5">
-                                <span className="font-semibold text-emerald-700">Matched: </span>
-                                {matchExplanations[job.id].matchedSkills.join(", ")}
+                        {matchExplanations[jobKey] && (
+                          <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5 text-xs text-[var(--text)] dark:border-indigo-900 dark:bg-indigo-950/40">
+                            {matchExplanations[jobKey].titleOnly && (
+                              <p className="mb-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                                Based on the job title only
                               </p>
                             )}
-                            {matchExplanations[job.id].missingSkills.length > 0 && (
+                            <p>{matchExplanations[jobKey].explanation}</p>
+                            {matchExplanations[jobKey].matchedSkills.length > 0 && (
+                              <p className="mt-1.5">
+                                <span className="font-semibold text-emerald-700">Matched: </span>
+                                {matchExplanations[jobKey].matchedSkills.join(", ")}
+                              </p>
+                            )}
+                            {matchExplanations[jobKey].missingSkills.length > 0 && (
                               <p className="mt-1">
                                 <span className="font-semibold text-amber-700">Missing: </span>
-                                {matchExplanations[job.id].missingSkills.join(", ")}
+                                {matchExplanations[jobKey].missingSkills.join(", ")}
                               </p>
                             )}
                           </div>

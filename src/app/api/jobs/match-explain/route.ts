@@ -13,6 +13,7 @@ export interface JobMatchExplanation {
   matchedSkills: string[];
   missingSkills: string[];
   explanation: string;
+  titleOnly?: boolean;
 }
 
 const dailyUsage = new Map<string, { date: string; count: number }>();
@@ -61,19 +62,28 @@ export async function POST(request: NextRequest) {
     }
 
     const resumeId = typeof body.resumeId === "string" ? body.resumeId.trim() : "";
-    const jobId = typeof body.jobId === "string" ? body.jobId.trim() : "";
     const jobTitle =
       typeof body.jobTitle === "string" ? body.jobTitle.trim().slice(0, MAX_FIELD_CHARS) : "";
     const company =
       typeof body.company === "string" ? body.company.trim().slice(0, MAX_FIELD_CHARS) : "";
+    const rawJobId = typeof body.jobId === "string" ? body.jobId.trim() : "";
+    const jobId = rawJobId || `${company}:${jobTitle}`;
     const jobDescription =
       typeof body.jobDescription === "string"
         ? body.jobDescription.trim().slice(0, MAX_JD_CHARS)
         : "";
 
-    if (!resumeId || !jobId || !jobTitle) {
+    if (!resumeId) {
+      console.error("[match-explain] Missing resumeId");
       return NextResponse.json(
-        { error: "Missing required resume or job details." },
+        { error: "Please select an active resume." },
+        { status: 400 }
+      );
+    }
+    if (!jobTitle) {
+      console.error("[match-explain] Missing jobTitle");
+      return NextResponse.json(
+        { error: "Job title is missing." },
         { status: 400 }
       );
     }
@@ -197,6 +207,7 @@ export async function POST(request: NextRequest) {
       missingSkills: toStringArray(parsed.missingSkills),
       explanation:
         typeof parsed.explanation === "string" ? parsed.explanation.trim() : "",
+      titleOnly: !jobDescription,
     };
 
     explanationCache.set(cacheKey, result);

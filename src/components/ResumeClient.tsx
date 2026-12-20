@@ -131,23 +131,23 @@ export function ResumeClient({
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Resumes</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-bold text-[var(--text)]">Resumes</h1>
+          <p className="mt-1 text-sm text-[var(--muted)]">
             Upload a PDF or DOCX (max 5 MB). Only the extracted text is saved (up to {MAX_RESUMES} resumes).
           </p>
         </div>
         <Link
           href="/"
-          className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--bg)]"
         >
           Back to Job Search
         </Link>
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
         <label
           htmlFor="resume-upload"
-          className="block text-sm font-semibold text-slate-800"
+          className="block text-sm font-semibold text-[var(--text)]"
         >
           Upload Resume ({resumes.length}/{MAX_RESUMES} used)
         </label>
@@ -157,7 +157,7 @@ export function ResumeClient({
           accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           disabled={uploading || resumes.length >= MAX_RESUMES}
           onChange={handleUpload}
-          className="mt-3 block w-full text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-700 disabled:opacity-50"
+          className="mt-3 block w-full text-xs text-[var(--text)] file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-700 disabled:opacity-50"
         />
         {uploading && (
           <p className="mt-2 text-xs text-indigo-700">Extracting text...</p>
@@ -176,9 +176,9 @@ export function ResumeClient({
       )}
 
       {resumes.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="text-base font-semibold text-slate-900">No resumes saved yet</p>
-          <p className="mt-1 text-sm text-slate-600">
+        <div className="mt-6 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)] p-10 text-center">
+          <p className="text-base font-semibold text-[var(--text)]">No resumes saved yet</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">
             Upload a text-based PDF or DOCX above to extract and edit your resume text.
           </p>
         </div>
@@ -187,7 +187,7 @@ export function ResumeClient({
           {resumes.map((resume) => (
             <li
               key={resume.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <input
@@ -195,20 +195,20 @@ export function ResumeClient({
                   type="text"
                   value={resume.title}
                   onChange={(e) => updateLocal(resume.id, { title: e.target.value })}
-                  className="min-h-10 flex-1 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-900"
+                  className="min-h-10 flex-1 rounded-lg border border-[var(--border)] px-3 text-sm font-semibold text-[var(--text)]"
                 />
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void downloadResumeDocx(resume.title, resume.content)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--bg)]"
                   >
                     Download DOCX
                   </button>
                   <button
                     type="button"
                     onClick={() => downloadResumePdf(resume.title, resume.content)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--bg)]"
                   >
                     Download PDF
                   </button>
@@ -236,7 +236,7 @@ export function ResumeClient({
                 rows={10}
                 value={resume.content}
                 onChange={(e) => updateLocal(resume.id, { content: e.target.value })}
-                className="mt-3 w-full rounded-xl border border-slate-300 p-3 font-mono text-xs leading-relaxed text-slate-800"
+                className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 font-mono text-xs leading-relaxed text-[var(--text)]"
               />
             </li>
           ))}
