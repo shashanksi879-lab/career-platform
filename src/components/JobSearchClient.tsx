@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { computeJobMatch, type JobMatchScore } from "@/lib/matching/score";
 import { createClient } from "@/lib/supabase/client";
 import type {
   ExperienceLevel,
@@ -10,6 +11,13 @@ import type {
   NormalizedJobType,
   WorkplaceMode,
 } from "@/types/job";
+import type { ResumeRecord } from "@/types/resume";
+
+interface JobMatchExplanation {
+  matchedSkills: string[];
+  missingSkills: string[];
+  explanation: string;
+}
 
 interface ProviderStatus {
   platform: JobPlatform;
@@ -67,13 +75,18 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
   const [workplace, setWorkplace] = useState<"all" | WorkplaceMode>("all");
   const [platform, setPlatform] = useState<"all" | JobPlatform>("all");
   const [maxDays, setMaxDays] = useState<"all" | "7" | "30" | "60">("60");
-  const [sortBy, setSortBy] = useState<"relevance" | "newest">("relevance");
+  const [sortBy, setSortBy] = useState<"relevance" | "newest" | "best_match">("relevance");
 
   const [data, setData] = useState<JobsApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedLinks, setSavedLinks] = useState<Set<string>>(new Set());
   const [savingLink, setSavingLink] = useState<string | null>(null);
+  const [resumes, setResumes] = useState<ResumeRecord[]>([]);
+  const [activeResumeId, setActiveResumeId] = useState<string>("");
+  const [matchExplanations, setMatchExplanations] = useState<Record<string, JobMatchExplanation>>({});
+  const [explainingJobId, setExplainingJobId] = useState<string | null>(null);
+  const [explainErrors, setExplainErrors] = useState<Record<string, string>>({});
 
   const fetchJobs = useCallback(
     async (
@@ -119,7 +132,85 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
           setSavedLinks(new Set(rows.map((r) => r.apply_link as string)));
         }
       });
+
+    supabase
+      .from("resumes")
+      .select("id, user_id, title, content, created_at")
+      .order("created_at", { ascending: false })
+      .then(({ data: resumeRows }) => {
+        if (resumeRows && resumeRows.length > 0) {
+          const typed = resumeRows as ResumeRecord[];
+          setResumes(typed);
+          setActiveResumeId((prev) => prev || typed[0].id);
+        }
+      });
   }, [userId]);
+
+  const activeResume = useMemo(
+    () => resumes.find((r) => r.id === activeResumeId) ?? null,
+    [resumes, activeResumeId]
+  );
+
+  const matchMap = useMemo(() => {
+    const map = new Map<string, JobMatchScore>();
+    if (!activeResume || !data?.jobs) return map;
+    for (const job of data.jobs) {
+      map.set(
+        job.id,
+        computeJobMatch(activeResume.content, {
+          title: job.title,
+          description: job.description,
+        })
+      );
+    }
+    return map;
+  }, [activeResume, data?.jobs]);
+
+  const handleExplainMatch = async (job: JobListing) => {
+    if (!activeResume) return;
+    setExplainingJobId(job.id);
+    setExplainErrors((prev) => {
+      const next = { ...prev };
+      delete next[job.id];
+      return next;
+    });
+    try {
+      const res = await fetch("/api/jobs/match-explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeId: activeResume.id,
+          jobId: job.id,
+          jobTitle: job.title,
+          company: job.company,
+          jobDescription: job.description ?? "",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setExplainErrors((prev) => ({
+          ...prev,
+          [job.id]: json.error || "Could not explain match.",
+        }));
+      } else {
+        setMatchExplanations((prev) => ({
+          ...prev,
+          [job.id]: {
+            matchedSkills: Array.isArray(json.matchedSkills) ? json.matchedSkills : [],
+            missingSkills: Array.isArray(json.missingSkills) ? json.missingSkills : [],
+            explanation: typeof json.explanation === "string" ? json.explanation : "",
+          },
+        }));
+      }
+    } catch {
+      setExplainErrors((prev) => ({
+        ...prev,
+        [job.id]: "Network error explaining match.",
+      }));
+    } finally {
+      setExplainingJobId(null);
+    }
+  };
 
   const handleSaveJob = async (job: JobListing) => {
     if (!userId) {
@@ -186,6 +277,14 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
       return true;
     });
 
+    if (sortBy === "best_match") {
+      return [...filtered].sort((a, b) => {
+        const sA = matchMap.get(a.id)?.score ?? -1;
+        const sB = matchMap.get(b.id)?.score ?? -1;
+        return sB - sA;
+      });
+    }
+
     if (sortBy === "newest") {
       return [...filtered].sort((a, b) => {
         const tA = a.postedDate ? Date.parse(a.postedDate) : 0;
@@ -200,6 +299,7 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
     experienceLevel,
     jobType,
     locationFilter,
+    matchMap,
     maxDays,
     platform,
     sortBy,
@@ -348,13 +448,47 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
             <select
               aria-label="Sort by"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as "relevance" | "newest")}
+              onChange={(e) =>
+                setSortBy(e.target.value as "relevance" | "newest" | "best_match")
+              }
               className="col-span-2 min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 sm:col-span-1"
             >
               <option value="relevance">Sort: Relevance</option>
               <option value="newest">Sort: Newest</option>
+              {activeResume && <option value="best_match">Sort: Best match</option>}
             </select>
           </div>
+
+          {userId && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs">
+              <label htmlFor="active-resume" className="font-medium text-slate-700">
+                Active resume:
+              </label>
+              {resumes.length > 0 ? (
+                <select
+                  id="active-resume"
+                  value={activeResumeId}
+                  onChange={(e) => {
+                    setActiveResumeId(e.target.value);
+                    setMatchExplanations({});
+                    setExplainErrors({});
+                  }}
+                  className="min-h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+                >
+                  <option value="">None</option>
+                  {resumes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.title}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-slate-500">
+                  No saved resumes yet. Upload one on the Resume page to see match scores.
+                </span>
+              )}
+            </div>
+          )}
         </form>
       </section>
 
@@ -448,7 +582,64 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
                           {job.experienceLevel}
                         </span>
                       )}
+                      {activeResume && matchMap.has(job.id) && (
+                        <>
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                              (matchMap.get(job.id)?.score ?? 0) >= 60
+                                ? "bg-emerald-50 text-emerald-700"
+                                : (matchMap.get(job.id)?.score ?? 0) >= 30
+                                  ? "bg-amber-50 text-amber-700"
+                                  : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {matchMap.get(job.id)?.score}% match
+                          </span>
+                          {matchMap.get(job.id)?.limitedInfo && (
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                              Limited info
+                            </span>
+                          )}
+                        </>
+                      )}
                     </div>
+
+                    {activeResume && (
+                      <div className="mt-3">
+                        {!matchExplanations[job.id] && (
+                          <button
+                            type="button"
+                            onClick={() => void handleExplainMatch(job)}
+                            disabled={explainingJobId === job.id}
+                            className="text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+                          >
+                            {explainingJobId === job.id
+                              ? "Analyzing match..."
+                              : "Why this match?"}
+                          </button>
+                        )}
+                        {explainErrors[job.id] && (
+                          <p className="mt-1 text-xs text-rose-600">{explainErrors[job.id]}</p>
+                        )}
+                        {matchExplanations[job.id] && (
+                          <div className="mt-2 rounded-lg border border-indigo-100 bg-indigo-50/50 p-2.5 text-xs text-slate-700">
+                            <p>{matchExplanations[job.id].explanation}</p>
+                            {matchExplanations[job.id].matchedSkills.length > 0 && (
+                              <p className="mt-1.5">
+                                <span className="font-semibold text-emerald-700">Matched: </span>
+                                {matchExplanations[job.id].matchedSkills.join(", ")}
+                              </p>
+                            )}
+                            {matchExplanations[job.id].missingSkills.length > 0 && (
+                              <p className="mt-1">
+                                <span className="font-semibold text-amber-700">Missing: </span>
+                                {matchExplanations[job.id].missingSkills.join(", ")}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">

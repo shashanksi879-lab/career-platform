@@ -128,8 +128,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const today = getTodayKey();
     const prompt = [
       "You are an expert technical recruiter and ATS resume reviewer.",
+      `Today's date is ${today}. Do NOT flag any dates on or before ${today} as future dates.`,
       "STRICT RULE: Never invent skills, experience, or qualifications. Only use facts explicitly present in the resume text.",
       "Analyze the resume below for the target company and role.",
       jobDescription
