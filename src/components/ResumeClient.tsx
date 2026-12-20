@@ -4,6 +4,7 @@ import { useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { ResumeAnalyzer } from "@/components/ResumeAnalyzer";
+import { downloadResumeDocx, downloadResumePdf } from "@/lib/resumes/export";
 import type { ResumeRecord } from "@/types/resume";
 
 const MAX_RESUMES = 3;
@@ -196,7 +197,21 @@ export function ResumeClient({
                   onChange={(e) => updateLocal(resume.id, { title: e.target.value })}
                   className="min-h-10 flex-1 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-900"
                 />
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void downloadResumeDocx(resume.title, resume.content)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Download DOCX
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadResumePdf(resume.title, resume.content)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Download PDF
+                  </button>
                   <button
                     type="button"
                     disabled={busyId === resume.id}

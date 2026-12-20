@@ -107,9 +107,13 @@ export async function POST(request: NextRequest) {
       "- Keep ATS-friendly formatting with clear section headings and natural keyword placement.",
       "STRICT RULES:",
       "- NEVER invent skills, tools, employers, dates, degrees, metrics, or experience.",
+      "- NEVER change or upgrade role titles, award names, or placements (e.g., keep \"Creative Domain Member\" exactly as in the original).",
+      "- NEVER remove awards, placements, or hackathon results. Trim only non-technical descriptions.",
+      "- Do NOT add descriptions to items that had none, and do NOT add technical details (tools, optimizations) that are not in the original.",
       "- Use ONLY facts explicitly present in the original resume.",
       "- If a bullet would need a number or metric that is not in the original resume, keep it without a number.",
       "- In \"changes\", list the concrete edits you made. If nothing needs changing, explain why in \"changes\".",
+      "- In \"needsReview\", list any line that was reworded in a way that could change its meaning (empty array if none).",
       "",
       `Target Company: ${company}`,
       `Target Role: ${role}`,
@@ -122,7 +126,8 @@ export async function POST(request: NextRequest) {
       "Return ONLY valid JSON with this exact schema:",
       "{",
       '  "tailoredText": string,',
-      '  "changes": string[]',
+      '  "changes": string[],',
+      '  "needsReview": string[]',
       "}",
     ]
       .filter(Boolean)
@@ -172,6 +177,7 @@ export async function POST(request: NextRequest) {
     const tailoredText =
       typeof parsed.tailoredText === "string" ? parsed.tailoredText.trim() : "";
     const changes = toStringArray(parsed.changes);
+    const needsReview = toStringArray(parsed.needsReview);
 
     if (!tailoredText) {
       return NextResponse.json(
@@ -192,6 +198,7 @@ export async function POST(request: NextRequest) {
         unchanged && changes.length === 0
           ? ["No changes were needed because the resume already aligns with the target role."]
           : changes,
+      needsReview,
       remaining: getRemainingAiCount(user.id),
     });
   } catch {
