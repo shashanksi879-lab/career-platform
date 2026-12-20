@@ -178,41 +178,82 @@ export async function POST(request: NextRequest) {
       ].join("\n");
     }
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_FLASH_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.2,
-          },
-        }),
+    const callGemini = async () => {
+      return fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_FLASH_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.2,
+            },
+          }),
+        }
+      );
+    };
+
+    let parsed: Record<string, unknown> | null = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const geminiRes = await callGemini();
+
+      if (!geminiRes.ok) {
+        const errBody = await geminiRes.json().catch(() => null);
+        const errMsg =
+          typeof errBody?.error?.message === "string"
+            ? errBody.error.message
+            : geminiRes.statusText;
+        console.error(
+          `[assistant] Gemini error status=${geminiRes.status} message=${errMsg}`
+        );
+
+        if (geminiRes.status === 429) {
+          return NextResponse.json(
+            { error: "Gemini quota reached. Please wait a moment and try again." },
+            { status: 429 }
+          );
+        }
+        if (geminiRes.status >= 400 && geminiRes.status < 500) {
+          return NextResponse.json(
+            { error: `Invalid AI request: ${errMsg || "please check your inputs."}` },
+            { status: 400 }
+          );
+        }
+        if (attempt === 0) continue;
+        return NextResponse.json(
+          { error: "AI service is temporarily unavailable. Please try again." },
+          { status: 502 }
+        );
       }
-    );
 
-    if (!geminiRes.ok) {
-      return NextResponse.json(
-        { error: "AI assistant failed. Please try again." },
-        { status: 502 }
-      );
+      const geminiJson = await geminiRes.json().catch(() => null);
+      const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText || typeof rawText !== "string") {
+        console.error("[assistant] Gemini returned empty response");
+        if (attempt === 0) continue;
+        return NextResponse.json(
+          { error: "AI returned an invalid response. Please try again." },
+          { status: 502 }
+        );
+      }
+
+      parsed = parseJsonTolerant(rawText);
+      if (!parsed) {
+        console.error("[assistant] Gemini returned unparseable JSON");
+        if (attempt === 0) continue;
+        return NextResponse.json(
+          { error: "AI returned an invalid response. Please try again." },
+          { status: 502 }
+        );
+      }
+      break;
     }
 
-    const geminiJson = await geminiRes.json();
-    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText || typeof rawText !== "string") {
-      return NextResponse.json(
-        { error: "AI returned an empty response. Please try again." },
-        { status: 502 }
-      );
-    }
-
-    const parsed = parseJsonTolerant(rawText);
     if (!parsed) {
       return NextResponse.json(
-        { error: "AI returned invalid JSON. Please try again." },
+        { error: "AI returned an invalid response. Please try again." },
         { status: 502 }
       );
     }

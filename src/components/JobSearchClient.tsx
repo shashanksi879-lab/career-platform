@@ -393,7 +393,7 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-1 sm:col-span-12 sm:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 pt-1 sm:col-span-12 sm:grid-cols-2 lg:grid-cols-5">
             <select
               aria-label="Job type"
               value={jobType}
@@ -564,7 +564,9 @@ export function JobSearchClient({ userId = null }: { userId?: string | null }) {
                       </span>
                     </div>
                     <p className="mt-1 text-sm font-medium text-slate-700">{job.company}</p>
-                    <p className="mt-2 text-xs text-slate-600">{locationText}</p>
+                    <p className="mt-2 truncate text-xs text-slate-600" title={locationText}>
+                      {locationText}
+                    </p>
                     <p className="mt-1.5 text-xs font-medium text-slate-800">
                       {job.salary
                         ? `${job.salary}${job.currency && !job.salary.includes(job.currency) ? ` (${job.currency})` : ""}`
