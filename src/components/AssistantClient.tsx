@@ -31,6 +31,9 @@ export function AssistantClient({ resumes }: { resumes: ResumeRecord[] }) {
   // Section 2: Interview prep
   const [prepCompany, setPrepCompany] = useState("");
   const [prepRole, setPrepRole] = useState("");
+  const [prepExperience, setPrepExperience] = useState<
+    "Intern/Fresher" | "1-3 years" | "3+ years"
+  >("Intern/Fresher");
   const [prepLoading, setPrepLoading] = useState(false);
   const [prepError, setPrepError] = useState<string | null>(null);
   const [prepResult, setPrepResult] = useState<InterviewPrepResult | null>(null);
@@ -79,6 +82,7 @@ export function AssistantClient({ resumes }: { resumes: ResumeRecord[] }) {
           mode: "interview_prep",
           company: prepCompany,
           role: prepRole,
+          experienceLevel: prepExperience,
         }),
       });
       const json = await res.json();
@@ -205,7 +209,7 @@ export function AssistantClient({ resumes }: { resumes: ResumeRecord[] }) {
         </div>
 
         <form onSubmit={handleInterviewPrep} className="mt-4 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 Company
@@ -231,6 +235,24 @@ export function AssistantClient({ resumes }: { resumes: ResumeRecord[] }) {
                 placeholder="e.g. Backend Engineer"
                 className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900"
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Experience Level
+              </label>
+              <select
+                value={prepExperience}
+                onChange={(e) =>
+                  setPrepExperience(
+                    e.target.value as "Intern/Fresher" | "1-3 years" | "3+ years"
+                  )
+                }
+                className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800"
+              >
+                <option value="Intern/Fresher">Intern/Fresher</option>
+                <option value="1-3 years">1-3 years</option>
+                <option value="3+ years">3+ years</option>
+              </select>
             </div>
           </div>
 

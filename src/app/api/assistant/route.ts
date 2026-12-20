@@ -142,6 +142,11 @@ export async function POST(request: NextRequest) {
         typeof body.company === "string" ? body.company.trim().slice(0, MAX_FIELD_CHARS) : "";
       const role =
         typeof body.role === "string" ? body.role.trim().slice(0, MAX_FIELD_CHARS) : "";
+      const experienceLevel =
+        typeof body.experienceLevel === "string" &&
+        ["Intern/Fresher", "1-3 years", "3+ years"].includes(body.experienceLevel)
+          ? body.experienceLevel
+          : "Intern/Fresher";
 
       if (!company || !role) {
         return NextResponse.json(
@@ -153,11 +158,15 @@ export async function POST(request: NextRequest) {
       prompt = [
         "You are a technical interview coach.",
         `Today's date is ${today}.`,
-        "Provide general interview preparation guidance (not insider information) for the company and role below.",
+        "Provide general interview preparation guidance (not insider information) for the company, role, and experience level below.",
+        `Target Experience Level: ${experienceLevel}.`,
+        "- Tailor most of the 8 sample questions to match this experience level, with at most 2 harder questions clearly labeled \"[Stretch]\" at the start.",
+        "- NEVER state specific facts about a company's interview process (formats, tools, rounds) as certain. Anything company-specific MUST be worded as \"commonly reported\" or left out.",
         "Return: likely question categories, 8 sample questions (mix of technical and behavioral), what to study, and practical tips.",
         "",
         `Company: ${company}`,
         `Target Role: ${role}`,
+        `Experience Level: ${experienceLevel}`,
         "",
         "Return ONLY valid JSON with this exact schema:",
         "{",
