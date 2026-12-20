@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { ResumeAnalyzer } from "@/components/ResumeAnalyzer";
 import type { ResumeRecord } from "@/types/resume";
 
 const MAX_RESUMES = 3;
@@ -226,6 +227,8 @@ export function ResumeClient({
           ))}
         </ul>
       )}
+
+      <ResumeAnalyzer resumes={resumes} />
     </div>
   );
 }
