@@ -34,6 +34,12 @@ export function SiteHeader({ userEmail }: { userEmail: string | null }) {
               >
                 Resume
               </Link>
+              <Link
+                href="/assistant"
+                className="rounded-lg bg-slate-100 px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-200"
+              >
+                Assistant
+              </Link>
               <span className="hidden max-w-44 truncate text-slate-600 sm:inline sm:max-w-none">
                 {userEmail}
               </span>

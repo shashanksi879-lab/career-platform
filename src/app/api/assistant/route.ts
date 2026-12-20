@@ -1,0 +1,241 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import {
+  DAILY_AI_LIMIT,
+  GEMINI_FLASH_MODEL,
+  getRemainingAiCount,
+  getTodayKey,
+  incrementAiUsage,
+} from "@/lib/resumes/ai-limit";
+
+export const runtime = "nodejs";
+
+const MAX_RESUME_CHARS = 15000;
+const MAX_JD_CHARS = 8000;
+const MAX_FIELD_CHARS = 200;
+
+function toStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => String(item).trim()).filter(Boolean);
+}
+
+function parseJsonTolerant(rawText: string): Record<string, unknown> | null {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  try {
+    return JSON.parse(cleaned) as Record<string, unknown>;
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (getRemainingAiCount(user.id) <= 0) {
+      return NextResponse.json(
+        {
+          error: `You've reached the daily limit of ${DAILY_AI_LIMIT} AI requests. Please try again tomorrow.`,
+        },
+        { status: 429 }
+      );
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "AI assistant is not configured on the server." },
+        { status: 500 }
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+
+    const mode = body.mode === "interview_prep" ? "interview_prep" : "skill_gap";
+    const today = getTodayKey();
+    let prompt = "";
+
+    if (mode === "skill_gap") {
+      const resumeId = typeof body.resumeId === "string" ? body.resumeId.trim() : "";
+      const role =
+        typeof body.role === "string" ? body.role.trim().slice(0, MAX_FIELD_CHARS) : "";
+      const jobDescription =
+        typeof body.jobDescription === "string"
+          ? body.jobDescription.trim().slice(0, MAX_JD_CHARS)
+          : "";
+
+      if (!resumeId) {
+        return NextResponse.json({ error: "Please select a saved resume." }, { status: 400 });
+      }
+      if (!role) {
+        return NextResponse.json({ error: "Please enter a target role." }, { status: 400 });
+      }
+
+      const { data: resumeRow, error: resumeError } = await supabase
+        .from("resumes")
+        .select("content")
+        .eq("id", resumeId)
+        .eq("user_id", user.id)
+        .single();
+
+      if (resumeError || !resumeRow?.content) {
+        return NextResponse.json(
+          { error: "Could not find the selected resume." },
+          { status: 404 }
+        );
+      }
+
+      const resumeText = resumeRow.content.trim().slice(0, MAX_RESUME_CHARS);
+      if (resumeText.length < 20) {
+        return NextResponse.json(
+          { error: "The selected resume has too little text to analyze." },
+          { status: 400 }
+        );
+      }
+
+      prompt = [
+        "You are a technical career coach.",
+        `Today's date is ${today}.`,
+        "STRICT RULE: For existingSkills, ONLY list skills explicitly present in the resume text. NEVER invent skills.",
+        "Analyze the skill gap between the resume and the target role (and optional job description).",
+        "For skillsToLearn, list missing or weak skills ordered from highest to lowest priority.",
+        "For learningPath, provide 3 to 5 concrete steps, each mentioning free resource types (e.g. official docs, free interactive tutorials, open-source projects).",
+        "",
+        `Target Role: ${role}`,
+        jobDescription ? `\nJob Description:\n${jobDescription}` : "",
+        `\nResume Text:\n${resumeText}`,
+        "",
+        "Return ONLY valid JSON with this exact schema:",
+        "{",
+        '  "existingSkills": string[],',
+        '  "skillsToLearn": string[],',
+        '  "learningPath": string[]',
+        "}",
+      ]
+        .filter(Boolean)
+        .join("\n");
+    } else {
+      const company =
+        typeof body.company === "string" ? body.company.trim().slice(0, MAX_FIELD_CHARS) : "";
+      const role =
+        typeof body.role === "string" ? body.role.trim().slice(0, MAX_FIELD_CHARS) : "";
+
+      if (!company || !role) {
+        return NextResponse.json(
+          { error: "Please enter both company and target role." },
+          { status: 400 }
+        );
+      }
+
+      prompt = [
+        "You are a technical interview coach.",
+        `Today's date is ${today}.`,
+        "Provide general interview preparation guidance (not insider information) for the company and role below.",
+        "Return: likely question categories, 8 sample questions (mix of technical and behavioral), what to study, and practical tips.",
+        "",
+        `Company: ${company}`,
+        `Target Role: ${role}`,
+        "",
+        "Return ONLY valid JSON with this exact schema:",
+        "{",
+        '  "categories": string[],',
+        '  "questions": string[],',
+        '  "whatToStudy": string[],',
+        '  "tips": string[]',
+        "}",
+      ].join("\n");
+    }
+
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_FLASH_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.2,
+          },
+        }),
+      }
+    );
+
+    if (!geminiRes.ok) {
+      return NextResponse.json(
+        { error: "AI assistant failed. Please try again." },
+        { status: 502 }
+      );
+    }
+
+    const geminiJson = await geminiRes.json();
+    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText || typeof rawText !== "string") {
+      return NextResponse.json(
+        { error: "AI returned an empty response. Please try again." },
+        { status: 502 }
+      );
+    }
+
+    const parsed = parseJsonTolerant(rawText);
+    if (!parsed) {
+      return NextResponse.json(
+        { error: "AI returned invalid JSON. Please try again." },
+        { status: 502 }
+      );
+    }
+
+    incrementAiUsage(user.id);
+
+    if (mode === "skill_gap") {
+      return NextResponse.json({
+        mode,
+        result: {
+          existingSkills: toStringArray(parsed.existingSkills),
+          skillsToLearn: toStringArray(parsed.skillsToLearn),
+          learningPath: toStringArray(parsed.learningPath),
+        },
+        remaining: getRemainingAiCount(user.id),
+      });
+    }
+
+    return NextResponse.json({
+      mode,
+      result: {
+        categories: toStringArray(parsed.categories),
+        questions: toStringArray(parsed.questions),
+        whatToStudy: toStringArray(parsed.whatToStudy),
+        tips: toStringArray(parsed.tips),
+      },
+      remaining: getRemainingAiCount(user.id),
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Unexpected error in career assistant." },
+      { status: 500 }
+    );
+  }
+}
